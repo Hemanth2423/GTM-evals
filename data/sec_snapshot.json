@@ -1,0 +1,229 @@
+{
+  "source": "SEC EDGAR (public filings)",
+  "fetched_at": "2026-12-04T20:22:48+00:00",
+  "missing_tickers": [
+    "CFLT"
+  ],
+  "companies": [
+    {
+      "ticker": "TWLO",
+      "cik": "0001447669",
+      "legal_name": "TWILIO INC",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "San Francisco",
+      "hq_state": "CA",
+      "latest_10k_filed": "2026-02-24",
+      "annual_revenue": {
+        "value_usd": 5067220000,
+        "period_start": "2025-01-01",
+        "period_end": "2025-12-31",
+        "fiscal_year": 2025,
+        "filed": "2026-02-24",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001447669.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001447669.json"
+      ]
+    },
+    {
+      "ticker": "DOCU",
+      "cik": "0001261333",
+      "legal_name": "DOCUSIGN, INC.",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "SAN FRANCISCO",
+      "hq_state": "CA",
+      "latest_10k_filed": "2026-03-18",
+      "annual_revenue": {
+        "value_usd": 3219500000,
+        "period_start": "2025-02-01",
+        "period_end": "2026-01-31",
+        "fiscal_year": 2026,
+        "filed": "2026-03-18",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001261333.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001261333.json"
+      ]
+    },
+    {
+      "ticker": "DDOG",
+      "cik": "0001561550",
+      "legal_name": "Datadog, Inc.",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "NEW YORK",
+      "hq_state": "NY",
+      "latest_10k_filed": "2026-02-18",
+      "annual_revenue": {
+        "value_usd": 3427158000,
+        "period_start": "2025-01-01",
+        "period_end": "2025-12-31",
+        "fiscal_year": 2025,
+        "filed": "2026-02-18",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001561550.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001561550.json"
+      ]
+    },
+    {
+      "ticker": "HUBS",
+      "cik": "0001404655",
+      "legal_name": "HUBSPOT INC",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "CAMBRIDGE",
+      "hq_state": "MA",
+      "latest_10k_filed": "2026-02-11",
+      "annual_revenue": {
+        "value_usd": 3131266000,
+        "period_start": "2025-01-01",
+        "period_end": "2025-12-31",
+        "fiscal_year": 2025,
+        "filed": "2026-02-11",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001404655.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001404655.json"
+      ]
+    },
+    {
+      "ticker": "DBX",
+      "cik": "0001467623",
+      "legal_name": "DROPBOX, INC.",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "SAN FRANCISCO",
+      "hq_state": "CA",
+      "latest_10k_filed": "2026-02-20",
+      "annual_revenue": {
+        "value_usd": 2521000000,
+        "period_start": "2025-01-01",
+        "period_end": "2025-12-31",
+        "fiscal_year": 2025,
+        "filed": "2026-02-20",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001467623.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001467623.json"
+      ]
+    },
+    {
+      "ticker": "MDB",
+      "cik": "0001441816",
+      "legal_name": "MongoDB, Inc.",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "NEW YORK",
+      "hq_state": "NY",
+      "latest_10k_filed": "2026-03-11",
+      "annual_revenue": {
+        "value_usd": 2463797000,
+        "period_start": "2025-02-01",
+        "period_end": "2026-01-31",
+        "fiscal_year": 2026,
+        "filed": "2026-03-11",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001441816.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001441816.json"
+      ]
+    },
+    {
+      "ticker": "BOX",
+      "cik": "0001372612",
+      "legal_name": "BOX INC",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "REDWOOD CITY",
+      "hq_state": "CA",
+      "latest_10k_filed": "2026-03-09",
+      "annual_revenue": {
+        "value_usd": 1177253000,
+        "period_start": "2025-02-01",
+        "period_end": "2026-01-31",
+        "fiscal_year": 2026,
+        "filed": "2026-03-09",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001372612.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001372612.json"
+      ]
+    },
+    {
+      "ticker": "OKTA",
+      "cik": "0001660134",
+      "legal_name": "Okta, Inc.",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "SAN FRANCISCO",
+      "hq_state": "CA",
+      "latest_10k_filed": "2026-03-05",
+      "annual_revenue": {
+        "value_usd": 2919000000,
+        "period_start": "2025-02-01",
+        "period_end": "2026-01-31",
+        "fiscal_year": 2026,
+        "filed": "2026-03-05",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001660134.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001660134.json"
+      ]
+    },
+    {
+      "ticker": "ZS",
+      "cik": "0001713683",
+      "legal_name": "Zscaler, Inc.",
+      "sic": "7371",
+      "industry": "Services-Computer Programming Services",
+      "hq_city": "SANTA CLARA",
+      "hq_state": "CA",
+      "latest_10k_filed": "2026-09-03",
+      "annual_revenue": {
+        "value_usd": 3352523000,
+        "period_start": "2025-08-01",
+        "period_end": "2026-07-31",
+        "fiscal_year": 2026,
+        "filed": "2026-09-03",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001713683.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001713683.json"
+      ]
+    },
+    {
+      "ticker": "GTLB",
+      "cik": "0001653482",
+      "legal_name": "Gitlab Inc.",
+      "sic": "7372",
+      "industry": "Services-Prepackaged Software",
+      "hq_city": "SAN FRANCISCO",
+      "hq_state": "CA",
+      "latest_10k_filed": "2026-03-17",
+      "annual_revenue": {
+        "value_usd": 955224000,
+        "period_start": "2025-02-01",
+        "period_end": "2026-01-31",
+        "fiscal_year": 2026,
+        "filed": "2026-03-17",
+        "xbrl_tag": "RevenueFromContractWithCustomerExcludingAssessedTax"
+      },
+      "sources": [
+        "https://data.sec.gov/submissions/CIK0001653482.json",
+        "https://data.sec.gov/api/xbrl/companyfacts/CIK0001653482.json"
+      ]
+    }
+  ]
+}
