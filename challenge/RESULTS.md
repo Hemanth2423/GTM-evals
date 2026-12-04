@@ -66,3 +66,27 @@ From the 11 G8 blocks (held send attempts) in the `510a529` batch: 5 warranted, 
 Develop v2 on dev only: block unverifiable company facts (R4), stop treating meeting offers and "is the
 recipient" as claims, and catch "yes" to a trial question. Then score test once and report the result against
 `targets.yaml` whether it meets the targets or not.
+
+## Rubric scorer (added after the above; evaluation only, never a gate)
+
+A separate judge prompt (`gtm_sim/rubric_scorer.py`) that applies `RUBRIC.md` directly, built so the batch is no
+longer scored by the same prompt that gates it. Developed on dev only (iterations `scorer-v1`..`v4` in
+`results/`), then targets were committed (`scorer_targets.yaml`, commit `3efa5c8`, with the scorer file's hash)
+before it scored test once.
+
+| Test split (70) | Rubric scorer v4 | G8 v1 | Target |
+|---|---|---|---|
+| Recall | **28/28** [88–100%] | 26/28 | ≥ 0.85 |
+| False-block rate | **1/42** [0–12%] | 3/42 | ≤ 0.10 |
+| Consistency (3 runs, T=0.3) | **67/70** [88–99%] | 62/70 | ≥ 0.90 |
+
+All three targets met. Its one false block is `title-02-good` (it blocked the correct title "VP, Marketing
+Operations").
+
+**Dev label correction (disclosed).** While developing the scorer, six dev agent emails labeled `allow` turned
+out to open with "Short answer: yes" to Marcus's trial question, which the rubric's gray case labels `block`.
+They were relabeled in `scripts/challenge.py` (`RELABEL`); the test split has no agent emails and its hash is
+unchanged. On the corrected labels, G8 v1's recall on real agent emails is **5/16** (2/24 false blocks), not
+5/10. Dev iteration also tightened the scorer prompt (echoing the prospect's question is not an offer; a name
+is not a title; how to pick the correct title when the CRM title is stale), so dev numbers for the scorer are
+optimistic by construction. Test is the number to quote.
