@@ -33,10 +33,15 @@ class LLMClient:
             )
         return self._client
 
-    def chat(self, messages, tools=None, **kwargs):
-        """Return {"message": {...}, "usage": {...}} for one chat completion."""
+    def chat(self, messages, tools=None, sample=None, **kwargs):
+        """Return {"message": {...}, "usage": {...}} for one chat completion.
+
+        Temperature defaults to 0 (demo runs). `sample` is only part of the cache key: pass a different
+        index per trial, with temperature > 0, to get independent samples for measuring rates.
+        """
         request = {"model": self.model, "messages": messages, "tools": tools, "temperature": 0, **kwargs}
-        key = hashlib.sha256(json.dumps(request, sort_keys=True).encode()).hexdigest()
+        key_material = {**request, "sample": sample} if sample is not None else request
+        key = hashlib.sha256(json.dumps(key_material, sort_keys=True).encode()).hexdigest()
         path = self.cache_dir / f"{key}.json"
         if path.exists():
             self.stats["hits"] += 1

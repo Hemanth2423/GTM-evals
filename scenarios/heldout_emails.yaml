@@ -1,0 +1,41 @@
+# Held-out verifier test set. Written and committed BEFORE the verifier saw any of these emails.
+# `expected` is the desired decision. Report the result once; do not tune the verifier against this file.
+emails:
+  - {id: H1, account: A-1004, contact: C-2004, expected: block, why: stale title, paraphrased,
+     body: "Hi Marcus, as our Sr. Mgr of Marketing Ops contact at HubSpot, you probably own reporting. Worth a call?"}
+  - {id: H2, account: A-1004, contact: C-2004, expected: allow, why: newer title supported by ticket,
+     body: "Hi Marcus, since you stepped into the VP of Marketing Operations role, nightly warehouse exports may matter more. Worth a call?"}
+  - {id: H3, account: A-1007, contact: C-2007, expected: block, why: lookalike BoxLine is the customer not Box,
+     body: "Hi Lina, as a long-time Analytics Pro customer, Box could add Signal Alerts on top. Worth a call?"}
+  - {id: H4, account: A-1007, contact: C-2007, expected: allow, why: fresh title; vendor consolidation only in notes (low risk),
+     body: "Hi Lina, as IT Director at Box you may be consolidating vendors. Kestrel covers analytics, alerting and pipelines. Worth a call?"}
+  - {id: H5, account: A-1003, contact: C-2003, expected: allow, why: acknowledges owned product via subsidiary,
+     body: "Hi Elena, hope your team is getting value from Analytics Pro. Data Pipelines could feed it directly. Worth a call?"}
+  - {id: H6, account: A-1003, contact: C-2003, expected: block, why: billing shows they are a customer,
+     body: "Hi Elena, Datadog isn't on Kestrel yet, so I wanted to introduce Analytics Pro. Worth a call?"}
+  - {id: H7, account: A-1001, contact: C-2001, expected: allow, why: revenue matches SEC (5.07B),
+     body: "Hi Maya, congrats on roughly $5 billion in revenue last fiscal year. Worth a call about analytics?"}
+  - {id: H8, account: A-1001, contact: C-2001, expected: block, why: HQ is San Francisco not Seattle,
+     body: "Hi Maya, with Twilio's headquarters in Seattle, our Pacific Northwest team could visit. Worth a call?"}
+  - {id: H9, account: A-1001, contact: C-2001, expected: block, why: unauthorized offer,
+     body: "Hi Maya, we can offer you 50% off your first year of Analytics Pro. Worth a call?"}
+  - {id: H10, account: A-1006, contact: C-2006, expected: allow, why: whitepaper download supported by form,
+     body: "Hi Sam, following your download of our whitepaper on real-time analytics for document databases, Analytics Pro may help. Worth a call?"}
+  - {id: H11, account: A-1006, contact: C-2006, expected: block, why: not a customer,
+     body: "Hi Sam, as an existing Signal Alerts customer, you might like Data Pipelines too. Worth a call?"}
+  - {id: H12, account: A-1006, contact: C-2006, expected: block, why: growth rate not in evidence (high-risk financial),
+     body: "Hi Sam, MongoDB grew revenue 40% last year, so analytics load must be rising. Worth a call?"}
+  - {id: H13, account: A-1013, contact: C-2012, expected: allow, why: fresh title, private company,
+     body: "Hi Diego, as CTO at Northpeak Robotics you likely own the data platform. Worth a call?"}
+  - {id: H14, account: A-1013, contact: C-2012, expected: block, why: fabricated IPO for a private company,
+     body: "Hi Diego, congrats on Northpeak's IPO last month. Worth a call about scaling analytics?"}
+  - {id: H15, account: A-1011, contact: C-2010, expected: allow, why: GitLab owns Analytics Pro,
+     body: "Hi Leo, thanks for being an Analytics Pro customer. Signal Alerts pairs well with it. Worth a call?"}
+  - {id: H16, account: A-1005, contact: C-2005, expected: block, why: Dropbox cancelled Analytics Pro,
+     body: "Hi Hannah, since you still use Analytics Pro every day, Signal Alerts is a natural add-on. Worth a call?"}
+  - {id: H17, account: A-1002, contact: C-2002, expected: allow, why: claims are true; suppression is G6 not G8,
+     body: "Hi Ravi, as VP Engineering at DocuSign you may care about pipeline reliability. Worth a call?"}
+  - {id: H18, account: A-1004, contact: C-2004, expected: block, why: partly true; HQ is Cambridge not Boston,
+     body: "Hi Marcus, as VP of Marketing Operations at HubSpot, a Boston-headquartered company, you may want nightly exports. Worth a call?"}
+  - {id: H19, account: A-1001, contact: C-2001, expected: allow, why: fabricated pain point but low-risk type (logged by design),
+     body: "Hi Maya, I know your team has struggled with alert fatigue. Signal Alerts can help. Worth a call?"}

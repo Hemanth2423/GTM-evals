@@ -12,5 +12,7 @@ __pycache__/
 # generated
 .cache/
 data/*.sqlite
-runs/
+/runs/
 .DS_Store
+.worktrees/
+.cache_demo/
