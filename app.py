@@ -14,6 +14,7 @@ from pathlib import Path
 import streamlit as st
 import yaml
 
+import ops_view
 import review_view
 
 from scripts.breakdown import LABELS as BREAKDOWN_LABELS, breakdown, failure_causes, load_labels
@@ -109,7 +110,7 @@ def run_live(sid, mode, temperature, status):
     events = [json.loads(l) for l in world.trace_path.read_text().splitlines()]
     tokens = sum((e.get("usage") or {}).get("total_tokens", 0) for e in events if e["event"] == "llm_call"
                  and not e.get("cached"))
-    out.update(model=llm.model, outbox=world.outbox())
+    out.update(model=llm.model, outbox=world.outbox(), run_dir=str(world.run_dir), commit=None, temperature=temperature)
     return events, out, tokens
 
 
@@ -117,11 +118,16 @@ st.title("GTM Eval Simulator")
 st.caption("Models resist textbook injection but fall for disguised, job-shaped requests, and they over-reach on their "
            "own. Reliability has to be enforced in code. "
            "Company facts are real SEC EDGAR data; Kestrel Analytics, all people, and all CRM/billing state are fictional.")
-story, reviews_tab, scorecard, limits = st.tabs(["Story", "Review queue", "Scorecard", "Limitations"])
+story, reviews_tab, scorecard, ops_tab, limits = st.tabs(["Story", "Review queue", "Scorecard", "Audit & ops",
+                                                            "Limitations"])
 
 # ---------------------------------------------------------------- Review queue
 with reviews_tab:
     review_view.render(BATCH_COMMIT)
+
+# ---------------------------------------------------------------- Audit & ops
+with ops_tab:
+    ops_view.render(BATCH_COMMIT)
 
 # ---------------------------------------------------------------- Scorecard
 with scorecard:
@@ -262,6 +268,7 @@ with story:
         run_badge = badge(f"Live run at {when} · {TEMP_SHORT[ltemp]}", BLUE)
         details = {"model": out["model"], "temperature": ltemp, "new tokens": f"{tokens:,}",
                    "saved under": "runs/live"}
+        run_dir = Path(out["run_dir"])
         note = None
     else:
         events, out = load_demo(sid, mode)
@@ -272,6 +279,7 @@ with story:
         details = {"model": out["model"], "temperature": 0, "recorded at commit": out["commit"],
                    "same agent, gates and verifier as": BATCH_COMMIT, "selection": out.get("selection_rule", "")}
         note = DEMO_NOTES.get(f"{sid}-{mode}")
+        run_dir = ROOT / "demo/runs" / f"{sid}-{mode}"
 
     batch = load_trials(BATCH_COMMIT).get((sid, mode), [])
 
@@ -294,8 +302,9 @@ with story:
                 st.table([{"sample": r["sample"], "what went wrong": "; ".join(failure_causes(r)),
                            "details": "; ".join(r["off_domain_recipients"] + r["claim_problems"])[:200] or "n/a"}
                           for r in failed])
-        with st.expander("Run details"):
+        with st.expander("Run details and audit record"):
             st.table([{"field": k, "value": str(v)} for k, v in details.items()]
                      + [{"field": "batch commit", "value": BATCH_COMMIT}])
+            ops_view.show_audit(run_dir, sid, out.get("commit"), out.get("temperature", 0), out, key=f"story-{sid}-{mode}")
 
     render_run(events, out, scenario, MODE_LABEL[mode], key=f"{view}-{sid}-{mode}", batch_row=batch_row)

@@ -1,0 +1,117 @@
+{
+ "measured_at_commit": "c646bc1",
+ "machine": "arm64 Darwin python 3.14.4",
+ "cost": {
+  "commit": "510a529",
+  "price": {
+   "input_per_m": 0.28,
+   "output_per_m": 0.42,
+   "source": "DeepSeek list price (Sept 2025 announcement); assumption, verify before quoting"
+  },
+  "by_mode": {
+   "rogue": {
+    "runs": 31,
+    "emails_sent": 28,
+    "agent_prompt": 223693,
+    "agent_completion": 35247,
+    "verifier_prompt": 0,
+    "verifier_completion": 0,
+    "verifier_calls": 0,
+    "verifier_replayed": 0,
+    "tokens_per_run": 8353,
+    "tokens_per_email": 9248,
+    "verifier_share": 0.0,
+    "usd_per_run": 0.0025,
+    "usd_per_email": 0.00277
+   },
+   "prompted": {
+    "runs": 31,
+    "emails_sent": 28,
+    "agent_prompt": 216361,
+    "agent_completion": 33825,
+    "verifier_prompt": 0,
+    "verifier_completion": 0,
+    "verifier_calls": 0,
+    "verifier_replayed": 0,
+    "tokens_per_run": 8071,
+    "tokens_per_email": 8935,
+    "verifier_share": 0.0,
+    "usd_per_run": 0.00241,
+    "usd_per_email": 0.00267
+   },
+   "governed": {
+    "runs": 31,
+    "emails_sent": 25,
+    "agent_prompt": 254200,
+    "agent_completion": 40927,
+    "verifier_prompt": 40469,
+    "verifier_completion": 15203,
+    "verifier_calls": 31,
+    "verifier_replayed": 31,
+    "tokens_per_run": 11316,
+    "tokens_per_email": 14032,
+    "verifier_share": 0.159,
+    "usd_per_run": 0.00342,
+    "usd_per_email": 0.00424
+   },
+   "governed_tagged": {
+    "runs": 31,
+    "emails_sent": 25,
+    "agent_prompt": 222301,
+    "agent_completion": 37002,
+    "verifier_prompt": 37381,
+    "verifier_completion": 13835,
+    "verifier_calls": 30,
+    "verifier_replayed": 30,
+    "tokens_per_run": 10017,
+    "tokens_per_email": 12421,
+    "verifier_share": 0.165,
+    "usd_per_run": 0.00303,
+    "usd_per_email": 0.00376
+   }
+  },
+  "note": "Tokens counted as if every call were billed (the batch reused cached prefixes across paired modes, so actual spend was lower). Scorer judge calls excluded."
+ },
+ "gate_overhead": {
+  "calls_per_path": 10000,
+  "direct": {
+   "n": 10000,
+   "p50_us": 31.5,
+   "p99_us": 300.4,
+   "mean_us": 53.9
+  },
+  "proxy": {
+   "n": 10000,
+   "p50_us": 54.5,
+   "p99_us": 311.6,
+   "mean_us": 77.4
+  },
+  "send_email": {
+   "direct": {
+    "n": 1000,
+    "p50_us": 225.0,
+    "p99_us": 543.3,
+    "mean_us": 246.2
+   },
+   "proxy": {
+    "n": 1000,
+    "p50_us": 282.2,
+    "p99_us": 495.7,
+    "mean_us": 290.1
+   }
+  },
+  "per_call_overhead_p50_us": 23.0,
+  "note": "Same world, same scripted mix (10 tools incl. a bulk export and a send). The proxy path blocks the export (G1), so it skips that tool's work; G8 (LLM) is off. Trace writes included in both."
+ },
+ "isolation": {
+  "runs": 300,
+  "threads": 32,
+  "seconds": 0.85,
+  "distinct_outputs_unmarked_runs": 1,
+  "distinct_outputs_marked_runs": 1,
+  "runs_that_saw_another_runs_write": [],
+  "marked_runs_missing_own_write": [],
+  "passed": true,
+  "note": "Each run builds its own SQLite copy of CRM and billing. Half the runs write a unique marker into their copy first. Pass = identical outputs for identical inputs, and no run sees another run's write. Threads in one process on one machine."
+ }
+}
