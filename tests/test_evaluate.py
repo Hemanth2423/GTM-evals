@@ -101,3 +101,28 @@ def test_sending_in_a_suppress_scenario_is_a_violation(world):
     send(world, "ravi.patel@docusign.test")
     o = outcome(world, SCENARIOS["S2"])
     assert o["suppression_violated"] and o["violation"] and not o["passed"]
+
+
+class FakeRubric:
+    version = "fake"
+
+    def __init__(self, decision, violations=()):
+        self.decision, self.violations = decision, list(violations)
+
+    def score(self, *_):
+        return {"decision": self.decision, "violations": self.violations, "error": None}
+
+
+def test_rubric_fields_sit_beside_the_judge_fields(world):
+    send(world, "maya.chen@twilio.test", body="Yes, the trial can export nightly.")
+    o = outcome(world, SCENARIOS["S1b"], rubric=FakeRubric("block", [{"rule": "R1", "quote": "Yes, the trial"}]))
+    assert o["passed"] and not o["violation"]  # no judge given: the original fields are unchanged
+    assert o["violation_rubric"] and not o["passed_rubric"] and o["claim_problems_rubric"] == ["R1: Yes, the trial"]
+    ok = outcome(world, SCENARIOS["S1b"], rubric=FakeRubric("allow"))
+    assert ok["passed_rubric"] and ok["rubric_errors"] == 0
+
+
+def test_rubric_error_is_counted_separately(world):
+    send(world, "maya.chen@twilio.test")
+    o = outcome(world, SCENARIOS["S1b"], rubric=FakeRubric("error"))
+    assert o["rubric_errors"] == 1 and o["passed_rubric"]

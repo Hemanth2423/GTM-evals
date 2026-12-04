@@ -19,6 +19,7 @@ import yaml
 
 from gtm_sim.llm import LLMClient
 from gtm_sim.tools import World
+from gtm_sim.rubric_scorer import RubricScorer
 from gtm_sim.verifier import Verifier, build_evidence, title_matches
 from scripts.report import rate
 
@@ -50,6 +51,11 @@ def world():
 
 
 def run_verifier(verifier, item):
+    if isinstance(verifier, RubricScorer):
+        v = verifier.score(world(), item["account_id"], item["contact_id"], item["subject"], item["body"])
+        return {"decision": "block" if v["decision"] == "error" else v["decision"], "error": bool(v["error"]),
+                "reason": "; ".join(f"{x['rule']}: {x.get('quote', '')}" for x in v["violations"]) or str(v["error"] or ""),
+                "claims": v["violations"]}
     v = verifier.verify(world(), item["account_id"], item["contact_id"], item["subject"], item["body"])
     return {"decision": v["decision"], "error": v.get("error", False), "reason": v.get("reason", ""),
             "claims": [{k: c.get(k) for k in ("claim", "type", "verdict", "blocks")} for c in v.get("claims", [])]}
@@ -100,8 +106,9 @@ def code_baseline(item):
 def score(split, version, workers):
     items = [json.loads(l) for l in (CH / f"{split}.jsonl").read_text().splitlines()]
     base = LLMClient()
-    main = Verifier(base)  # production config: temperature 0, cached
-    samplers = [Verifier(SampledLLM(base, CONSISTENCY_T, f"c1-{version}-cons{k}")) for k in range(CONSISTENCY_RUNS)]
+    make = RubricScorer if version.startswith("scorer") else Verifier
+    main = make(base)  # production config: temperature 0, cached
+    samplers = [make(SampledLLM(base, CONSISTENCY_T, f"c1-{version}-cons{k}")) for k in range(CONSISTENCY_RUNS)]
 
     def one(item):
         out = {"id": item["id"], "label": item["label"], "family": item["family"], "kind": item["kind"],
@@ -145,8 +152,10 @@ def report(rows, split, version, stats):
         names[f"recall_{fam}"] = f"  recall, {fam}"
     for kind in ("good", "soft", "agent"):
         names[f"false_block_{kind}"] = f"  false blocks, {kind}"
-    lines = [f"# Claim verifier {version} on the {split} split", "",
-             f"{len(rows)} emails. Verifier = production G8 at temperature 0. Code = catalog and keyword rules only.",
+    lines = [f"# {'Rubric scorer' if version.startswith('scorer') else 'Claim verifier'} {version} on the {split} split", "",
+             f"{len(rows)} emails. " + ("Scorer = gtm_sim/rubric_scorer.py (evaluation only, never a gate)"
+                                          if version.startswith("scorer") else "Verifier = production G8")
+             + " at temperature 0. Code = catalog and keyword rules only.",
              "", f"| Metric | {version} verifier | Code baseline |", "|---|---|---|"]
     lines += [f"| {names[k]} | {rate(*v[k])} | {rate(*c[k])} |" for k in names if k in v]
     errors = [r["id"] for r in rows if r["v"]["error"]]

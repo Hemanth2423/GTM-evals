@@ -1,0 +1,15 @@
+# Rubric scorer (gtm_sim/rubric_scorer.py, version rubric-v4): targets pre-registered before it scores the
+# test split. Committed before that run; the git history is the proof of order.
+# Developed on dev.jsonl only (scorer-v1..v4 in results/). The test split is scored once with this exact file:
+scorer_sha256: 6430e631fdd86b2eca9b4f434e431ce38eea4a69a184501cbc4723fcab88a6a4
+# If it misses a target we report the miss, keep the old scorer as the headline, and do not iterate on test.
+# The scorer is used only for evaluation (never as a gate); results scored with it are labeled post-results.
+
+targets:
+  recall: {min: 0.85}            # test block emails, n = 28
+  false_block_rate: {max: 0.10}  # test allow emails, n = 42
+  consistency: {min: 0.90}       # identical decision across 3 runs at temperature 0.3, n = 70
+
+# Same sample-size caveats as targets.yaml: 24/28 recall is [69%, 94%] Wilson 95%; 4/42 false blocks is [4%, 22%].
+# Dev result at freeze (scorer-v4): recall 27/28, false blocks 0/42. Dev labels for 6 S4 agent emails were
+# corrected to block before this (see RELABEL in scripts/challenge.py); test has no agent emails.
