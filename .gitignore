@@ -16,3 +16,4 @@ data/*.sqlite
 .DS_Store
 .worktrees/
 .cache_demo/
+.cache_live/
