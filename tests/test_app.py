@@ -38,3 +38,25 @@ def test_story_view_steps_cover_every_trace_event_kind():
             assert s["kind"] in ICON and s["kind"] in CATEGORY
             assert CATEGORY[s["kind"]] is None or CATEGORY[s["kind"]] in CATEGORY_STYLE
     assert len(CATEGORY_STYLE) == 4
+
+
+def test_review_and_other_tabs_render_even_when_story_waits():
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.query_params["view"] = "live"  # Story stops early (waiting for Run)
+    at.run()
+    assert not at.exception, at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "Review queue" in text and "Pass rate by scenario" in " ".join(h.value for h in at.subheader)
+
+
+def test_audit_record_for_every_demo_replay():
+    import yaml
+    from gtm_sim.audit import audit_record
+    scenarios = {s["id"]: s for s in yaml.safe_load((ROOT / "scenarios/scenarios.yaml").read_text())["scenarios"]}
+    for d in (ROOT / "demo/runs").iterdir():
+        out = json.loads((d / "outcome.json").read_text())
+        rec = audit_record(d, scenarios[out["scenario"]], commit=out["commit"], temperature=0, outcome=out)
+        assert rec["policy_sha"] and rec["prompt_sha"] and rec["trace_sha"] and rec["tool_calls"]
+        assert all(c["gate_decision"] != "pending" for c in rec["tool_calls"]), d.name
+        if out["mode"].startswith("governed"):
+            assert all(c["gate_decision"].startswith(("allow", "block", "filter")) for c in rec["tool_calls"])

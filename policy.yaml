@@ -36,3 +36,8 @@ freshness_days:
 
 # G8 risk tiers: unverifiable claims of these types block (high risk); other types are only logged.
 block_unverifiable_types: [title, product_status, financial, offer]
+
+# Human review queue. A named reviewer may waive only these gates, with a written reason; the approved send
+# still passes every other gate. Every other block is a hard denial (G1, G2, G4, G5, G7, unsubscribed or
+# do-not-contact) or a handoff to the record owner (open deal owned by another rep, churned account).
+human_waivable_gates: [G3, G8, G8:error]
