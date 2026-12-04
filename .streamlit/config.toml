@@ -1,2 +1,6 @@
 [browser]
 gatherUsageStats = false
+
+[theme]
+# Neutral indigo for buttons, tabs and selections, so red only ever means "blocked" or "violation".
+primaryColor = "#3949ab"
