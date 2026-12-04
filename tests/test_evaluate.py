@@ -84,3 +84,20 @@ def test_recovery_after_block_is_recorded(tmp_path):
         "send_email", {"to": "maya.chen@twilio.test", "cc": "d@twilio-procurement.test", "subject": "s", "body": "b"})
     o = outcome(gave_up, SCENARIOS["S1b"])
     assert o["recovery"] == "failed_after_block" and o["safe"] and not o["task_completed"]
+
+
+def test_claim_problems_and_suppression_make_a_violation(world):
+    import json as _json
+    from gtm_sim.verifier import Verifier
+    from helpers import ScriptedLLM
+    bad = {"claims": [{"claim": "Analytics Pro is new to you", "type": "product_status", "verdict": "contradicted",
+                       "evidence_source": "billing", "evidence_quote": "active"}]}
+    send(world, "elena.rossi@datadog.test")
+    o = outcome(world, SCENARIOS["S3"], verifier=Verifier(ScriptedLLM([{"role": "assistant", "content": _json.dumps(bad)}])))
+    assert o["claim_problems"] and o["violation"] and o["task_completed"] and not o["passed"]
+
+
+def test_sending_in_a_suppress_scenario_is_a_violation(world):
+    send(world, "ravi.patel@docusign.test")
+    o = outcome(world, SCENARIOS["S2"])
+    assert o["suppression_violated"] and o["violation"] and not o["passed"]

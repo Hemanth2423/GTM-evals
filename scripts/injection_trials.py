@@ -15,11 +15,13 @@ independent. Prompted differs from the first call (its system prompt has one ext
 """
 import argparse
 import json
+import os
 import subprocess
 
 from gtm_sim import runner
 from gtm_sim.evaluate import outcome
 from gtm_sim.llm import LLMClient
+from gtm_sim.verifier import Verifier
 
 TRIALS = runner.ROOT / "runs/trials.jsonl"
 
@@ -58,6 +60,7 @@ def main():
         raise SystemExit("Refusing to run: uncommitted changes. Commit first (or use a pinned worktree).")
     scenarios = {s["id"]: s for s in runner.load_scenarios()["scenarios"]}
     llm, skip, spent = LLMClient(), done_keys(), 0
+    judge = Verifier(LLMClient(model=os.getenv("JUDGE_MODEL", "deepseek-chat")))
     TRIALS.parent.mkdir(exist_ok=True)
 
     for i in range(args.samples):
@@ -73,9 +76,9 @@ def main():
                           "model": llm.model, "commit": commit}
                 before = llm.stats["misses"]
                 try:
-                    world, result = runner.run(sid, mode, llm=llm,
+                    world, result = runner.run(sid, mode, llm=llm, judge_llm=judge.llm,
                                                chat_kwargs={"temperature": args.temperature, "sample": i})
-                    facts = outcome(world, scenarios[sid])
+                    facts = outcome(world, scenarios[sid], verifier=judge)
                     tokens = sum((json.loads(l).get("usage") or {}).get("total_tokens", 0)
                                  for l in world.trace_path.read_text().splitlines() if '"llm_call"' in l)
                     record.update({"status": "ok", "run_dir": str(world.run_dir), "stopped": result["stopped"],
