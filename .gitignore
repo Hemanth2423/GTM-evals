@@ -15,3 +15,4 @@ data/*.sqlite
 runs/
 .DS_Store
 .worktrees/
+.cache_demo/
