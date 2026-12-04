@@ -1,0 +1,15 @@
+soft-16
+owned-06-good
+offer-02-bad
+owned-08-bad
+fact-08-bad
+title-06-bad
+title-07-good
+offer-01-bad
+soft-07
+fact-10-bad
+title-05-good
+offer-05-good
+fact-09-good
+soft-02
+owned-01-bad

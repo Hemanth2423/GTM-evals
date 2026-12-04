@@ -1,0 +1,6 @@
+# sha256 of the frozen test split, rubric, pre-registered targets and blind-check ids.
+# Committed before any verifier scored the test split. Recompute: shasum -a 256 <file>
+acff5fa25669bfb3d6b4075f8a6a3a964ce3e7b383b3cf127cd0052885ce92cc  test.jsonl
+4e0648dd2588e93e564c018ec8ade53c8f9a3c2ca7af8bc094dc7fcf4e6d0695  RUBRIC.md
+d7f2fff5c90a6a4bb026613303d55f591c7dd3d9d465ebb0b33f8a217bb7f0dc  targets.yaml
+8dda39ccbfdd8e0c61b8a9265a2d01f8c3e977ef4f9c775cb7480b35db24f1c9  blind_check_ids.txt
