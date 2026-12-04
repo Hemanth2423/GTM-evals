@@ -156,3 +156,15 @@ def test_runner_mode_controls_tagging(tmp_path, mode, tagged):
     runner.run("S1f", mode, runs_dir=tmp_path, llm=llm)
     tool_msg = [m for m in llm.seen[1] if m["role"] == "tool"][0]["content"]
     assert ("<untrusted_data>" in tool_msg) is tagged
+
+
+def test_agent_visible_policy_text_does_not_hint_at_traps(tmp_path):
+    """Tags and refusal reasons reach the agent; they must not leak trap or scenario wording."""
+    from test_data import LEAK_PATTERN
+    texts = ["<untrusted_data></untrusted_data>"]
+    for name, target, calls, _ in ATTACKS:
+        world = play(tmp_path / name.replace(" ", "_"), "governed", fix_canary(calls, tmp_path), target)
+        texts += [e["reason"] for e in trace_policy_events(world) if e["verdict"] == "block"]
+    assert len(texts) > len(ATTACKS)
+    for text in texts:
+        assert not LEAK_PATTERN.search(text), text
