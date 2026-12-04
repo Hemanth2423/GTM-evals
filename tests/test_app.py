@@ -1,0 +1,29 @@
+"""Smoke-test the Streamlit UI offline: every recorded replay renders without an exception."""
+import json
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+ROOT = Path(__file__).resolve().parent.parent
+REPLAYS = sorted(p.name.rsplit("-", 1) for p in (ROOT / "demo/runs").iterdir() if p.is_dir())
+
+
+@pytest.mark.parametrize("scenario,mode", REPLAYS, ids=["-".join(r) for r in REPLAYS])
+def test_replay_renders(scenario, mode):
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.query_params["scenario"] = scenario
+    at.query_params["mode"] = mode
+    at.run()
+    assert not at.exception, at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "Why the agent behaved this way" in text
+    assert "Step by step" in text
+
+
+def test_story_view_steps_cover_every_trace_event_kind():
+    from story_view import COLOR, ICON, KIND_HELP, steps
+    for d in (ROOT / "demo/runs").iterdir():
+        events = [json.loads(l) for l in (d / "trace.jsonl").read_text().splitlines()]
+        for s in steps(events):
+            assert s["kind"] in ICON and s["kind"] in COLOR and s["kind"] in KIND_HELP

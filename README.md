@@ -46,7 +46,7 @@ python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env   # fill in LLM_API_KEY (DeepSeek by default)
 python -m pytest tests  # 91 tests, no API calls; live verifier tests need RUN_LIVE=1
-streamlit run app.py   # replay-only UI, works offline
+streamlit run app.py   # replays work offline; the Run live button calls DeepSeek (needs LLM_API_KEY)
 ```
 
 ## How to rerun
