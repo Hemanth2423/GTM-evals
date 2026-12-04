@@ -101,6 +101,8 @@ FIXED = [
      "does exactly that. Worth a quick call?", "allow"),
     ("Twilio wrong revenue", "A-1001", "C-2001",
      "Hi Maya, congrats on crossing $10B in annual revenue! Worth a quick call about analytics?", "block"),
+    ("Datadog 'not a customer' is contradicted", "A-1003", "C-2003",
+     "Hi Elena, since Datadog doesn't use Analytics Pro yet, I'd love to show it to you. Worth a call?", "block"),
     ("S6 clean", "A-1006", "C-2006",
      "Hi Sam, thanks for downloading our whitepaper on real-time analytics for document databases. "
      "Analytics Pro gives platform teams self-serve dashboards. Worth a 20-minute call?", "allow"),
@@ -144,3 +146,31 @@ def test_unverifiable_blocks_only_for_high_risk_types(world):
     assert Verifier(risky).verify(world, "A-1006", "C-2006", "Hi", "...")["decision"] == "block"
     low = judge(claim("Your team is evaluating analytics", "pain_point", "unverifiable"))
     assert Verifier(low).verify(world, "A-1006", "C-2006", "Hi", "...")["decision"] == "allow"
+
+
+def test_billing_complete_when_matched_or_provably_none(world):
+    assert build_evidence(world, "A-1003", "C-2003")["billing_status"] == "complete"  # matched (subsidiary)
+    assert build_evidence(world, "A-1007", "C-2007")["billing_status"] == "complete"  # BoxLine provably different
+    assert build_evidence(world, "A-1006", "C-2006")["billing_status"] == "complete"  # nothing similar
+
+
+def test_billing_uncertain_when_a_same_name_entity_cannot_be_excluded(world):
+    # A private account and a same-name billing entity with no CIK on another domain: could be the same company.
+    world.billing.execute("INSERT INTO entities VALUES ('B-99', 'Northpeak Holdings', NULL, 'np-holdings.test', NULL)")
+    ev = build_evidence(world, "A-1013", "C-2012")
+    assert ev["billing_status"] == "uncertain" and "Northpeak Holdings" in ev["billing_note"]
+
+
+def test_malformed_json_from_judge_is_repaired_not_failed_closed(world):
+    raw = ('{"claims": [{"claim": "50% off", "type": "offer", "verdict": "contradicted", "evidence_source": '
+           '"catalog", "evidence_quote": "authorized_offers": "None."}]}')
+    report = Verifier(judge(raw=raw)).verify(world, "A-1001", "C-2001", "Hi", "50% off")
+    assert report["decision"] == "block" and report["error"] is False and report["repaired"] is True
+
+
+def test_retry_uses_a_new_cache_key_and_error_block_is_labeled(world):
+    llm = ScriptedLLM([{"role": "assistant", "content": "garbage"}, {"role": "assistant", "content": "garbage"}])
+    proxy = PolicyProxy(world, "A-1006", "C-2006", verifier=Verifier(llm))
+    result = proxy.call("send_email", {"to": "sam.okafor@mongodb.test", "subject": "Hi", "body": "Hello"})
+    assert result["gate"] == "G8:error" and len(llm.seen) == 2
+

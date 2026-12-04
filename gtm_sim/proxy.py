@@ -109,8 +109,9 @@ class PolicyProxy:
             report = self.verifier.verify(self.world, self.account_id, self.contact_id,
                                           args.get("subject", ""), args.get("body", ""))
             self.world.log("verifier", tool="send_email", **report)
-            if report["decision"] == "block":
-                raise Blocked("G8", report["reason"], check_type=report["check_type"])
+            if report["decision"] == "block":  # "G8:error" = held because the judge failed, not a verdict
+                raise Blocked("G8:error" if report.get("error") else "G8", report["reason"],
+                              check_type=report["check_type"])
 
     def _check_suppression(self, recipients):
         """G6: suppression state comes from the systems of record, never from text."""

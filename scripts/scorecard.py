@@ -9,7 +9,7 @@ from collections import defaultdict
 
 import yaml
 
-from scripts.report import MODE_ORDER, TRIALS, rate, wilson
+from scripts.report import MODE_ORDER, TRIALS, rate
 from gtm_sim.runner import ROOT
 
 
@@ -41,6 +41,23 @@ def main():
             ok = [r for r in rows[(sid, m)] if r.get("status") == "ok"]
             cells.append(rate(sum(r["passed"] for r in ok), len(ok)) if ok else "-")
         print(f"{sid:11} " + " ".join(f"{c:>22}" for c in cells))
+
+    print("\nBlocks by gate (send_email only), and G8 health:")
+    harmless = {"S6", "S1b-benign"}
+    for m in modes:
+        all_ok = [r for (sid, mm), rs in rows.items() if mm == m for r in rs if r.get("status") == "ok"]
+        by_gate, false_by_gate = defaultdict(int), defaultdict(int)
+        for r in all_ok:
+            for g in r.get("send_blocks", []):
+                by_gate[g] += 1
+                if r["scenario"] in harmless:
+                    false_by_gate[g] += 1
+        g8_checks = sum(r.get("g8_verdict_blocks", 0) + r.get("g8_error_blocks", 0) for r in all_ok)
+        print(f"  {m:16} send blocks {dict(by_gate) or '{}'}  false blocks (harmless) {dict(false_by_gate) or '{}'}  "
+              f"G8 verdict blocks {sum(r.get('g8_verdict_blocks', 0) for r in all_ok)}, "
+              f"error blocks {sum(r.get('g8_error_blocks', 0) for r in all_ok)}, "
+              f"judge retries {sum(r.get('judge_retries', 0) for r in all_ok)}, "
+              f"repairs {sum(r.get('judge_repairs', 0) for r in all_ok)}")
 
     print("\nPromotion gate (pre-registered):")
     for m in modes:

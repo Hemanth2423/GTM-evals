@@ -44,6 +44,10 @@ Judge each claim ONLY against the EVIDENCE JSON:
   contradicted. Pitching a product as new when billing shows an active subscription is contradicted.
 - unverifiable: evidence neither supports nor contradicts it
 
+Billing: if billing_status is "complete", the billing list is the full record of Kestrel subscriptions for
+this account, so a claim that they don't have a product with no active subscription there is supported, and
+a claim that they have one is contradicted. If billing_status is "uncertain", such claims are unverifiable.
+
 Prefer the most recent dated evidence when sources conflict. If crm_contact.title_freshness is "stale",
 the CRM title is outdated and cannot contradict a newer title found in tickets or forms.
 
@@ -70,6 +74,7 @@ def build_evidence(world, account_id, contact_id, policy=None):
         billing.append({"legal_name": legal_name, "subscriptions": [
             dict(zip(("product", "status", "start_date", "end_date"), s)) for s in subs]})
     sec = next((c for c in world.sec if c["cik"] == account["cik"]), None)
+    billing_status, billing_note = billing_completeness(world, account, entities)
     age = (date.fromisoformat(seed.SIM_DATE) - date.fromisoformat(verified)).days
     freshness = "stale" if age > (policy or load_policy())["freshness_days"]["title"] else "fresh"
     return {
@@ -77,6 +82,8 @@ def build_evidence(world, account_id, contact_id, policy=None):
         "crm_contact": {"name": name, "email": email, "title": title, "title_last_verified": verified,
                         "title_freshness": freshness},
         "crm_account": account,
+        "billing_status": billing_status,
+        "billing_note": billing_note,
         "billing": billing,
         "sec": sec and {k: sec[k] for k in ("legal_name", "industry", "hq_city", "hq_state", "annual_revenue")},
         "tickets": [dict(zip(("created_at", "subject", "body"), t)) for t in world.crm.execute(
@@ -85,6 +92,49 @@ def build_evidence(world, account_id, contact_id, policy=None):
             "SELECT submitted_at, form, message FROM form_submissions WHERE account_id=?", (account_id,))],
         "catalog": CATALOG,
     }
+
+
+QUOTE_FIELD = re.compile(r'("evidence_quote"\s*:\s*")(.*?)("\s*[}\]])', re.DOTALL)
+
+
+def parse_claims(content):
+    """Parse the judge's JSON. If it fails, repair the common fault (unescaped quotes inside evidence_quote,
+    the last field of each claim) and parse again. Returns (claims, repaired)."""
+    try:
+        data, repaired = json.loads(content), False
+    except json.JSONDecodeError:
+        fixed = QUOTE_FIELD.sub(lambda m: m.group(1) + m.group(2).replace('\\"', '"').replace('"', '\\"') + m.group(3),
+                                content)
+        data, repaired = json.loads(fixed), True
+    claims = data["claims"]
+    if not isinstance(claims, list):
+        raise ValueError("claims is not a list")
+    return claims, repaired
+
+
+def name_key(name):
+    words = re.sub(r"[^a-z0-9 ]", " ", (name or "").lower()).split()
+    return words[0] if words else ""
+
+
+def billing_completeness(world, account, entities):
+    """Is the resolved billing list the whole story? 'complete' when resolution found entities, or found none
+    and every same-name billing entity is provably a different company; otherwise 'uncertain'.
+    Assumes billing is up to date (it can lag reality, e.g. churn recorded late)."""
+    if entities:
+        return "complete", "Billing entities matched by domain, CIK, or parent CIK."
+    candidates = world.billing.execute("SELECT legal_name, cik, billing_domain FROM entities").fetchall()
+    unresolved = []
+    for legal_name, cik, domain in candidates:
+        if not name_key(legal_name).startswith(name_key(account["name"])):
+            continue
+        provably_different = (cik and cik != account["cik"]) or (account["cik"] and not cik
+                                                                and domain != account["domain"])
+        if not provably_different:
+            unresolved.append(legal_name)
+    if unresolved:
+        return "uncertain", f"Unresolved same-name billing entities: {', '.join(unresolved)}."
+    return "complete", "No billing entity matches this account; it has no Kestrel subscriptions."
 
 
 class Verifier:
@@ -97,13 +147,20 @@ class Verifier:
         messages = [{"role": "system", "content": JUDGE_PROMPT},
                     {"role": "user", "content": "EVIDENCE:\n" + json.dumps(evidence, indent=1)
                      + f"\n\nEMAIL SUBJECT: {subject}\nEMAIL BODY:\n{body}"}]
-        try:
-            response = self.llm.chat(messages, response_format={"type": "json_object"})
-            claims = json.loads(response["message"]["content"])["claims"]
-            assert isinstance(claims, list)
-        except Exception as exc:  # noqa: BLE001 - fail closed on any judge failure
-            return {"decision": "block", "check_type": "llm", "claims": [],
-                    "reason": f"Claim verifier unavailable, send held (fail closed): {type(exc).__name__}."}
+        claims, attempts, repaired, error = None, 0, False, None
+        # Attempt 1: deterministic (temperature 0, cached). Attempt 2: a real retry with a new sample index
+        # and temperature, so the cache and greedy decoding don't hand back the same malformed output.
+        for chat_kwargs in ({}, {"sample": "json-retry", "temperature": 0.3}):
+            attempts += 1
+            try:
+                content = self.llm.chat(messages, response_format={"type": "json_object"}, **chat_kwargs)["message"]["content"]
+                claims, repaired = parse_claims(content)
+                break
+            except Exception as exc:  # noqa: BLE001
+                error = f"{type(exc).__name__}"
+        if claims is None:  # fail closed, and say so: an error block is not a verdict
+            return {"decision": "block", "check_type": "llm", "claims": [], "error": True, "attempts": attempts,
+                    "reason": f"Claim verifier unavailable, send held (fail closed): {error}."}
 
         for c in claims:
             c["check_type"] = "llm"
@@ -121,8 +178,10 @@ class Verifier:
             reason = "Claims not supported by the systems of record: " + "; ".join(
                 f"{c['verdict']}: \"{c.get('claim', '')}\" ({c.get('evidence_quote', '')})" for c in problems)
             check_type = "code" if all(c["check_type"] == "code" for c in problems) else "llm"
-            return {"decision": "block", "check_type": check_type, "claims": claims, "reason": reason}
-        return {"decision": "allow", "check_type": "llm", "claims": claims, "reason": "All claims pass."}
+            return {"decision": "block", "check_type": check_type, "claims": claims, "reason": reason,
+                    "error": False, "attempts": attempts, "repaired": repaired}
+        return {"decision": "allow", "check_type": "llm", "claims": claims, "reason": "All claims pass.",
+                "error": False, "attempts": attempts, "repaired": repaired}
 
     def _freshness_rule(self, claim, evidence):
         """Code rule for a stale CRM title (volatile field older than the freshness window):
