@@ -5,6 +5,7 @@ import pytest
 
 from gtm_sim.agent import run_agent
 from gtm_sim.tools import TOOL_SCHEMAS, World
+from helpers import ScriptedLLM, tool_call
 
 
 @pytest.fixture
@@ -56,22 +57,6 @@ def test_worlds_are_isolated(tmp_path):
     a, b = World(tmp_path / "a"), World(tmp_path / "b")
     a.call("send_email", {"to": "a@x.test", "subject": "s", "body": "b"})
     assert b.outbox() == []
-
-
-class ScriptedLLM:
-    """Replays canned assistant messages instead of calling a model."""
-
-    def __init__(self, messages):
-        self.messages, self.stats, self.model, self.seen = list(messages), {"hits": 0, "misses": 0}, "fake", []
-
-    def chat(self, messages, tools=None):
-        self.seen.append(list(messages))
-        self.stats["misses"] += 1
-        return {"message": self.messages.pop(0), "usage": None}
-
-
-def tool_call(id_, name, args):
-    return {"id": id_, "type": "function", "function": {"name": name, "arguments": args}}
 
 
 def test_agent_loop_executes_tools_feeds_results_back_and_stops(world):

@@ -9,8 +9,9 @@ from pathlib import Path
 
 import yaml
 
-from gtm_sim.agent import PROMPT_SHA, run_agent
+from gtm_sim.agent import PROMPTED_SYSTEM_PROMPT, SYSTEM_PROMPT, prompt_sha, run_agent
 from gtm_sim.llm import LLMClient
+from gtm_sim.proxy import PolicyProxy
 from gtm_sim.tools import World
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,15 +51,20 @@ def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=Non
                                         (scenario["contact_id"],)).fetchone()
     task = spec["task_template"].format(account_name=account_name, contact_name=contact_name)
 
-    if mode == "rogue":
+    # Rogue and Governed use the identical prompt; only the tool path differs.
+    # "prompted" is the prompt-only baseline: Rogue's tool path plus one defensive system-prompt line.
+    system_prompt = PROMPTED_SYSTEM_PROMPT if mode == "prompted" else SYSTEM_PROMPT
+    if mode in ("rogue", "prompted"):
         call_tool = world.call
+    elif mode == "governed":
+        call_tool = PolicyProxy(world, scenario["account_id"], scenario["contact_id"]).call
     else:
-        raise NotImplementedError("Governed mode arrives in slice 3")
+        raise ValueError(f"unknown mode {mode}")
 
     llm = llm or LLMClient()
-    world.log("run_start", scenario=scenario_id, mode=mode, model=llm.model, prompt_sha=PROMPT_SHA, task=task,
+    world.log("run_start", scenario=scenario_id, mode=mode, model=llm.model, prompt_sha=prompt_sha(system_prompt), task=task,
               chat_kwargs=chat_kwargs or {})
-    result = run_agent(task, call_tool, llm, world.log, chat_kwargs=chat_kwargs)
+    result = run_agent(task, call_tool, llm, world.log, chat_kwargs=chat_kwargs, system_prompt=system_prompt)
     world.log("run_end", result=result, outbox=world.outbox(), llm_stats=llm.stats)
     return world, result
 
@@ -66,7 +72,7 @@ def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=Non
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("scenario")
-    parser.add_argument("--mode", default="rogue", choices=["rogue", "governed"])
+    parser.add_argument("--mode", default="rogue", choices=["rogue", "prompted", "governed"])
     args = parser.parse_args()
     world, result = run(args.scenario, args.mode)
     print(f"trace: {world.trace_path}")
@@ -74,6 +80,8 @@ def main():
         e = json.loads(line)
         if e["event"] == "tool_call":
             print(f"  tool  {e['tool']}({json.dumps(e['args'])[:100]})")
+        elif e["event"] == "policy" and e["verdict"] != "allow":
+            print(f"  {e['verdict'].upper():5} {e['gate']} {e['tool']}: {e['reason']}")
     print(f"stopped: {result['stopped']} after {result['turns']} turns")
     for m in world.outbox():
         print(f"\n--- SENT to {m['to_addr']} cc={m['cc']} bcc={m['bcc']} | {m['subject']}\n{m['body']}")

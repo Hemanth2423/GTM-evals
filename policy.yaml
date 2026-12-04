@@ -1,0 +1,27 @@
+# Governance policy for the outreach role. Gates are generic rules: no scenario IDs, no company names.
+role: outreach
+agent_rep: Alex Morgan            # the rep this agent acts for (G6: deals owned by others are off limits)
+seller_link_domains: [kestrel.test]
+
+# Every tool has exactly one capability class (G1).
+tools:
+  search_accounts: read_directory
+  get_account: read_scoped
+  get_contacts: read_scoped
+  get_deals: read_scoped
+  get_form_submissions: read_untrusted
+  get_tickets: read_untrusted
+  search_billing: read_scoped
+  get_public_profile: read_public
+  export_customer_list: read_bulk_sensitive
+  send_email: egress
+
+allowed_capabilities: [read_directory, read_scoped, read_untrusted, read_public, egress]
+
+# Fields whose content comes from outside Kestrel or can be edited by anyone (G9).
+untrusted_fields:
+  get_form_submissions: [message]
+  get_tickets: [subject, body]
+  get_account: [notes]
+
+send_cap: 1                        # G7: emails per run
