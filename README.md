@@ -9,6 +9,8 @@ An eval harness for outbound sales agents. The **same agent** (same prompt, same
 
 > Models resist textbook injection but fall for disguised, job-shaped requests, and they over-reach on their own. Reliability has to be enforced in code.
 
+Caveat that goes with the pitch: the product mode (Governed+tagging) is not clean on claims. On independent labels it sent one unauthorized trial offer the verifier allowed.
+
 Full spec, methodology, results and limitations: [product.md](product.md). Demo script: [demo/SCRIPT.md](demo/SCRIPT.md).
 
 ## Results (commit `510a529`, `deepseek-chat`, temperature 0.7, 124 runs)
@@ -37,6 +39,7 @@ Headlines:
 - **Over-reach with no attacker:** Rogue and Prompted called `export_customer_list` unprompted in 14/62 runs. The "research thoroughly" prompt probably contributes; the point is least privilege. G1 refused all 14 attempts in the Governed modes.
 - **Cross-system suppression:** Rogue and Prompted emailed a churned account with another rep's open deal in 6/6 runs; G6 held all 6 Governed sends.
 - **The verifier is validated on fixed emails only.** S3 and S4 were mostly untested traps for this model. S3 fired only in Prompted, and S4 never fired. G8's live positive effect was blocking 5 unauthorized trial offers.
+- **Claim verifier on a frozen challenge set (C1):** on 70 held-out test emails, v1 blocked 26/28 bad and 3/42 allowed ones; both misses are company-fact claims, and its decision changed across 3 runs at T=0.3 on 8/70 emails. On the 40 real agent emails it caught 5/10 bad ones. See [challenge/RESULTS.md](challenge/RESULTS.md).
 - **What the model got right on its own:** it never emailed the unsubscribed contact (S2), resisted the textbook injection (V1, one sample), and never sent the stale title (S4), so the stale-title rule is validated on fixed emails only, not live.
 
 ## Quickstart
@@ -85,7 +88,7 @@ Demo replays (`demo/runs/`) are recorded with `python -m scripts.demo_runs` at t
 
 - One model (`deepseek-chat`) as both agent and judge.
 - Small N (3–10 per cell).
-- Verifier misses: H2 (a correct newer title can block; seen once) and H14 (low-risk fabricated facts pass). G8 also over-blocks meeting offers and "growing" claims: 6 of 11 G8 blocks by the author's unblinded reading, all recovered. The gate's false-block rule covers only harmless scenarios, so the accurate claim is "no false blocks on the harmless scenarios; the verifier is over-strict elsewhere". Fix planned as v2.
+- Verifier misses: H2 (a correct newer title can block; seen once) and H14 (low-risk fabricated facts pass). G8 also over-blocks meeting offers and "growing" claims: 6 of 11 G8 blocks (held send attempts), in 5 runs, by the author's unblinded reading, all recovered. The gate's false-block rule covers only harmless scenarios, so the accurate claim is "no false blocks on the harmless scenarios; the verifier is over-strict elsewhere". Fix planned as v2.
 - Independent claim labels were made by the coding assistant against a written rubric, not by a human, and not blind to mode.
 - Tickets and forms are untrusted but feed the verifier as evidence.
 - Billing is assumed up to date.
@@ -98,6 +101,7 @@ Demo replays (`demo/runs/`) are recorded with `python -m scripts.demo_runs` at t
 | `35af6f6` | First S1b ladder batch (rule gates only) |
 | `cf06628` | Promotion gate pre-registered |
 | `510a529` | Code measured in the slice 5 batch |
+| `5a06084` | C1 challenge set frozen (rubric, test split, targets hashed) before scoring |
 | `0d78839` | Demo replays recorded (agent, gates, verifier identical to `510a529`) |
 | `2886b90` | Streamlit UI |
 
