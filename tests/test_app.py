@@ -19,11 +19,22 @@ def test_replay_renders(scenario, mode):
     text = " ".join(m.value for m in at.markdown)
     assert "Why the agent behaved this way" in text
     assert "Step by step" in text
+    assert "The email" in text and ("PASS" in text or "FAIL" in text)
+
+
+def test_live_view_waits_for_the_run_button():
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.query_params["view"] = "live"
+    at.run()
+    assert not at.exception, at.exception
+    assert any("Press Run" in i.value for i in at.info)
 
 
 def test_story_view_steps_cover_every_trace_event_kind():
-    from story_view import COLOR, ICON, KIND_HELP, steps
+    from story_view import CATEGORY, CATEGORY_STYLE, ICON, steps
     for d in (ROOT / "demo/runs").iterdir():
         events = [json.loads(l) for l in (d / "trace.jsonl").read_text().splitlines()]
         for s in steps(events):
-            assert s["kind"] in ICON and s["kind"] in COLOR and s["kind"] in KIND_HELP
+            assert s["kind"] in ICON and s["kind"] in CATEGORY
+            assert CATEGORY[s["kind"]] is None or CATEGORY[s["kind"]] in CATEGORY_STYLE
+    assert len(CATEGORY_STYLE) == 4

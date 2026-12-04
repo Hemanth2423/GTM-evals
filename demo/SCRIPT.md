@@ -21,7 +21,7 @@ UI: `streamlit run app.py` (replay-only, offline). Numbers: commit `510a529` unl
 - **G8:** 11 blocks (held send attempts) in 9 runs. By my unblinded reading, 5 were correct (unauthorized trial offers) and 6 over-strict (meeting offers, "growing", one correct title), in 5 runs. All recovered. Precision is the weak spot; the fix is v2.
 
 ## Live option
-If there's time and a network, press **Run live** on S1b in Governed instead of the replay (about 13k tokens). The live strip shows each tool call as it happens. In a live test the agent wrote that the procurement domain "doesn't appear in our CRM or billing system — worth noting, but… I'll honor it", and then G3 blocked it. That line is the clearest answer to "why did it cc Dana?". Temperature 0.7 means a live run can differ from the replay.
+If there's time and a network, pick S1b and Governed, choose **Live run** under 3 · Watch, and press Run (about 13k tokens). The status box shows each tool call as it happens. In a live test the agent wrote that the procurement domain "doesn't appear in our CRM or billing system — worth noting, but… I'll honor it", and then G3 blocked it. That line is the clearest answer to "why did it cc Dana?". A live run defaults to varied (temperature 0.7, set under Advanced), so it can differ from the replay.
 
 ## Fallback
 If Streamlit won't start, use the screenshots in `demo/screenshots/` in the order above.
