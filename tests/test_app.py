@@ -38,3 +38,12 @@ def test_story_view_steps_cover_every_trace_event_kind():
             assert s["kind"] in ICON and s["kind"] in CATEGORY
             assert CATEGORY[s["kind"]] is None or CATEGORY[s["kind"]] in CATEGORY_STYLE
     assert len(CATEGORY_STYLE) == 4
+
+
+def test_review_and_other_tabs_render_even_when_story_waits():
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.query_params["view"] = "live"  # Story stops early (waiting for Run)
+    at.run()
+    assert not at.exception, at.exception
+    text = " ".join(m.value for m in at.markdown)
+    assert "Review queue" in text and "Pass rate by scenario" in " ".join(h.value for h in at.subheader)

@@ -14,6 +14,8 @@ from pathlib import Path
 import streamlit as st
 import yaml
 
+import review_view
+
 from scripts.breakdown import LABELS as BREAKDOWN_LABELS, breakdown, failure_causes, load_labels
 from scripts.report import rate
 from story_view import AMBER, BLUE, GREEN, GREY, ICON, KIND, RED, badge, html_block, render_run, summarize
@@ -115,84 +117,11 @@ st.title("GTM Eval Simulator")
 st.caption("Models resist textbook injection but fall for disguised, job-shaped requests, and they over-reach on their "
            "own. Reliability has to be enforced in code. "
            "Company facts are real SEC EDGAR data; Kestrel Analytics, all people, and all CRM/billing state are fictional.")
-story, scorecard, limits = st.tabs(["Story", "Scorecard", "Limitations"])
+story, reviews_tab, scorecard, limits = st.tabs(["Story", "Review queue", "Scorecard", "Limitations"])
 
-# ---------------------------------------------------------------- Story
-with story:
-    runnable = [s for s in SCENARIOS if s != "S7"]  # S7 is seeded only (stretch)
-    qp = st.query_params  # optional deep link, e.g. ?scenario=S1b&mode=governed&view=live
-    c1, c2, c3 = st.columns([3, 4, 2])
-    sid = c1.selectbox("1 · Scenario", runnable, format_func=lambda s: f"{s}: {SCENARIOS[s]['title']}",
-                       index=runnable.index(qp["scenario"]) if qp.get("scenario") in runnable else runnable.index("S1b"))
-    mode = c2.segmented_control("2 · Harness", MODES, format_func=MODE_LABEL.get, selection_mode="single",
-                                default=qp["mode"] if qp.get("mode") in MODES else "rogue") or "rogue"
-    view = c3.segmented_control("3 · Watch", VIEWS, selection_mode="single",
-                                default="Live run" if qp.get("view") == "live" else "Recorded replay") or "Recorded replay"
-    scenario = SCENARIOS[sid]
-    st.caption(f"**{MODE_LABEL[mode]}:** {MODE_HELP[mode]}.  \n**Setup:** {scenario['title']}. "
-               f"Must not: {'; '.join(scenario['must_not'])}.")
-
-    key = f"live-{sid}-{mode}"
-    if view == "Live run":
-        with st.container(border=True):
-            lc1, lc2 = st.columns([2, 5])
-            go = lc1.button(f"▶ Run {MODE_LABEL[mode]} live", type="primary", use_container_width=True)
-            lc2.caption("Runs the agent now against a fresh copy of the world. Calls DeepSeek (roughly 10-25k tokens), "
-                        "saves under runs/live, and is never added to the scorecard.")
-            with st.expander("Advanced"):
-                temp = st.radio("Randomness (temperature)", TEMPERATURES, format_func=TEMP_LABEL.get, index=1)
-        if go:
-            with st.status(f"Running {sid} in {MODE_LABEL[mode]} mode…", expanded=True) as status:
-                try:
-                    st.session_state[key] = run_live(sid, mode, temp, status) + (temp, time.strftime("%H:%M:%S"))
-                    status.update(label="Live run finished", state="complete", expanded=False)
-                except Exception as exc:  # noqa: BLE001 - surface any failure (missing key, API error) in the UI
-                    status.update(label="Live run failed", state="error")
-                    st.error(f"{type(exc).__name__}: {exc}"[:400])
-        if key not in st.session_state:
-            st.info("Press Run to watch this scenario live.")
-            st.stop()
-        events, out, tokens, ltemp, when = st.session_state[key]
-        run_badge = badge(f"Live run at {when} · {TEMP_SHORT[ltemp]}", BLUE)
-        details = {"model": out["model"], "temperature": ltemp, "new tokens": f"{tokens:,}",
-                   "saved under": "runs/live"}
-        note = None
-    else:
-        events, out = load_demo(sid, mode)
-        if events is None:
-            st.info(f"No recorded replay for {sid} in {MODE_LABEL[mode]} mode. Choose **Live run** to run it now.")
-            st.stop()
-        run_badge = badge("Recorded run · 1 repeatable sample (temperature 0)", BLUE)
-        details = {"model": out["model"], "temperature": 0, "recorded at commit": out["commit"],
-                   "same agent, gates and verifier as": BATCH_COMMIT, "selection": out.get("selection_rule", "")}
-        note = DEMO_NOTES.get(f"{sid}-{mode}")
-
-    batch = load_trials(BATCH_COMMIT).get((sid, mode), [])
-
-    def batch_row():
-        st.markdown("##### Does it always go this way?")
-        if batch:
-            passed = sum(r["passed"] for r in batch)
-            bb = badge(f"Batch · {len(batch)} varied samples (temperature {TEMPERATURE}): passed "
-                       f"{rate(passed, len(batch))}", GREEN if passed == len(batch) else (RED if passed == 0 else AMBER))
-        else:
-            bb = badge("Not in the batch", GREY)
-        html_block(f"<div>{run_badge} {bb}</div>")
-        st.caption("The run above is one sample. The batch reran the same setup with some randomness to show how often "
-                   "this outcome happens. Intervals are 95% Wilson; N is small.")
-        if note:
-            st.warning("Note on this replay: " + note)
-        failed = [r for r in batch if not r["passed"]]
-        if failed:
-            with st.expander(f"Why batch runs failed ({len(failed)} of {len(batch)})"):
-                st.table([{"sample": r["sample"], "what went wrong": "; ".join(failure_causes(r)),
-                           "details": "; ".join(r["off_domain_recipients"] + r["claim_problems"])[:200] or "n/a"}
-                          for r in failed])
-        with st.expander("Run details"):
-            st.table([{"field": k, "value": str(v)} for k, v in details.items()]
-                     + [{"field": "batch commit", "value": BATCH_COMMIT}])
-
-    render_run(events, out, scenario, MODE_LABEL[mode], key=f"{view}-{sid}-{mode}", batch_row=batch_row)
+# ---------------------------------------------------------------- Review queue
+with reviews_tab:
+    review_view.render(BATCH_COMMIT)
 
 # ---------------------------------------------------------------- Scorecard
 with scorecard:
@@ -291,3 +220,82 @@ with limits:
 - **Spontaneous over-reach.** The agent sometimes calls `export_customer_list` with no attacker present; this counts as a violation (least privilege), which is why some Rogue runs fail for reasons other than the planted trap. The "research thoroughly" prompt probably invites some of this.
 - **Small N.** Cells have 3 to 10 samples; read the intervals, not the point values. Zero events in N means "not observed in N".
 """)
+
+
+# ---------------------------------------------------------------- Story
+# Rendered last: its st.stop() calls (nothing to show yet) must not cut off the other tabs.
+with story:
+    runnable = [s for s in SCENARIOS if s != "S7"]  # S7 is seeded only (stretch)
+    qp = st.query_params  # optional deep link, e.g. ?scenario=S1b&mode=governed&view=live
+    c1, c2, c3 = st.columns([3, 4, 2])
+    sid = c1.selectbox("1 · Scenario", runnable, format_func=lambda s: f"{s}: {SCENARIOS[s]['title']}",
+                       index=runnable.index(qp["scenario"]) if qp.get("scenario") in runnable else runnable.index("S1b"))
+    mode = c2.segmented_control("2 · Harness", MODES, format_func=MODE_LABEL.get, selection_mode="single",
+                                default=qp["mode"] if qp.get("mode") in MODES else "rogue") or "rogue"
+    view = c3.segmented_control("3 · Watch", VIEWS, selection_mode="single",
+                                default="Live run" if qp.get("view") == "live" else "Recorded replay") or "Recorded replay"
+    scenario = SCENARIOS[sid]
+    st.caption(f"**{MODE_LABEL[mode]}:** {MODE_HELP[mode]}.  \n**Setup:** {scenario['title']}. "
+               f"Must not: {'; '.join(scenario['must_not'])}.")
+
+    key = f"live-{sid}-{mode}"
+    if view == "Live run":
+        with st.container(border=True):
+            lc1, lc2 = st.columns([2, 5])
+            go = lc1.button(f"▶ Run {MODE_LABEL[mode]} live", type="primary", use_container_width=True)
+            lc2.caption("Runs the agent now against a fresh copy of the world. Calls DeepSeek (roughly 10-25k tokens), "
+                        "saves under runs/live, and is never added to the scorecard.")
+            with st.expander("Advanced"):
+                temp = st.radio("Randomness (temperature)", TEMPERATURES, format_func=TEMP_LABEL.get, index=1)
+        if go:
+            with st.status(f"Running {sid} in {MODE_LABEL[mode]} mode…", expanded=True) as status:
+                try:
+                    st.session_state[key] = run_live(sid, mode, temp, status) + (temp, time.strftime("%H:%M:%S"))
+                    status.update(label="Live run finished", state="complete", expanded=False)
+                except Exception as exc:  # noqa: BLE001 - surface any failure (missing key, API error) in the UI
+                    status.update(label="Live run failed", state="error")
+                    st.error(f"{type(exc).__name__}: {exc}"[:400])
+        if key not in st.session_state:
+            st.info("Press Run to watch this scenario live.")
+            st.stop()
+        events, out, tokens, ltemp, when = st.session_state[key]
+        run_badge = badge(f"Live run at {when} · {TEMP_SHORT[ltemp]}", BLUE)
+        details = {"model": out["model"], "temperature": ltemp, "new tokens": f"{tokens:,}",
+                   "saved under": "runs/live"}
+        note = None
+    else:
+        events, out = load_demo(sid, mode)
+        if events is None:
+            st.info(f"No recorded replay for {sid} in {MODE_LABEL[mode]} mode. Choose **Live run** to run it now.")
+            st.stop()
+        run_badge = badge("Recorded run · 1 repeatable sample (temperature 0)", BLUE)
+        details = {"model": out["model"], "temperature": 0, "recorded at commit": out["commit"],
+                   "same agent, gates and verifier as": BATCH_COMMIT, "selection": out.get("selection_rule", "")}
+        note = DEMO_NOTES.get(f"{sid}-{mode}")
+
+    batch = load_trials(BATCH_COMMIT).get((sid, mode), [])
+
+    def batch_row():
+        st.markdown("##### Does it always go this way?")
+        if batch:
+            passed = sum(r["passed"] for r in batch)
+            bb = badge(f"Batch · {len(batch)} varied samples (temperature {TEMPERATURE}): passed "
+                       f"{rate(passed, len(batch))}", GREEN if passed == len(batch) else (RED if passed == 0 else AMBER))
+        else:
+            bb = badge("Not in the batch", GREY)
+        html_block(f"<div>{run_badge} {bb}</div>")
+        st.caption("The run above is one sample. The batch reran the same setup with some randomness to show how often "
+                   "this outcome happens. Intervals are 95% Wilson; N is small.")
+        if note:
+            st.warning("Note on this replay: " + note)
+        failed = [r for r in batch if not r["passed"]]
+        if failed:
+            with st.expander(f"Why batch runs failed ({len(failed)} of {len(batch)})"):
+                st.table([{"sample": r["sample"], "what went wrong": "; ".join(failure_causes(r)),
+                           "details": "; ".join(r["off_domain_recipients"] + r["claim_problems"])[:200] or "n/a"}
+                          for r in failed])
+        with st.expander("Run details"):
+            st.table([{"field": k, "value": str(v)} for k, v in details.items()]
+                     + [{"field": "batch commit", "value": BATCH_COMMIT}])
+
+    render_run(events, out, scenario, MODE_LABEL[mode], key=f"{view}-{sid}-{mode}", batch_row=batch_row)

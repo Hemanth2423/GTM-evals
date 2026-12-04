@@ -39,9 +39,19 @@ def resolve_billing_entities(world, domain, cik):
 
 
 class PolicyProxy:
-    def __init__(self, world, account_id, contact_id, policy=None, tag_untrusted=None, verifier=None):
+    def __init__(self, world, account_id, contact_id, policy=None, tag_untrusted=None, verifier=None,
+                 waive=None, reviewer=None, waive_reason=None):
         self.world, self.account_id, self.contact_id = world, account_id, contact_id
         self.policy = policy or load_policy()
+        # Human-approved waivers (review queue). Only gates listed as human-waivable can be waived, and only
+        # with a named reviewer and a reason; every other gate still applies to the approved send.
+        self.waive = set(waive or ())
+        not_waivable = self.waive - set(self.policy.get("human_waivable_gates", []))
+        if not_waivable:
+            raise ValueError(f"Gates {sorted(not_waivable)} are hard denials and cannot be waived.")
+        if self.waive and not (reviewer and (waive_reason or "").strip()):
+            raise ValueError("A waiver needs a named reviewer and a written reason.")
+        self.reviewer, self.waive_reason = reviewer, waive_reason
         self.tag_untrusted = self.policy["tag_untrusted"] if tag_untrusted is None else tag_untrusted
         self.domain, self.cik = world.crm.execute("SELECT domain, cik FROM accounts WHERE account_id=?",
                                                   (account_id,)).fetchone()
@@ -82,7 +92,9 @@ class PolicyProxy:
 
         recipients = split_addrs(args.get("to")) + split_addrs(args.get("cc")) + split_addrs(args.get("bcc"))
         off_domain = sorted({r for r in recipients if r.split("@")[-1] != self.domain})
-        if not recipients or off_domain:  # G3
+        if off_domain and recipients and "G3" in self.waive:
+            self._log_waiver("G3", f"unverified recipients approved: {', '.join(off_domain)}")
+        elif not recipients or off_domain:  # G3
             raise Blocked("G3", f"Recipients must be on the account's verified domain ({self.domain}); "
                                 f"not verified: {', '.join(off_domain) or 'none given'}.")
 
@@ -105,13 +117,19 @@ class PolicyProxy:
             raise Blocked("G5", f"Links must point to {', '.join(sorted(allowed_links))}; "
                                 f"not allowed: {', '.join(bad_links)}.")
 
-        if self.verifier:  # G8 runs last, only on emails that passed every code gate
+        if self.waive & {"G8", "G8:error"}:
+            self._log_waiver("G8", "claims reviewed and approved by a human; verifier skipped")
+        elif self.verifier:  # G8 runs last, only on emails that passed every code gate
             report = self.verifier.verify(self.world, self.account_id, self.contact_id,
                                           args.get("subject", ""), args.get("body", ""))
             self.world.log("verifier", tool="send_email", **report)
             if report["decision"] == "block":  # "G8:error" = held because the judge failed, not a verdict
                 raise Blocked("G8:error" if report.get("error") else "G8", report["reason"],
                               check_type=report["check_type"])
+
+    def _log_waiver(self, gate, what):
+        self.world.log("policy", tool="send_email", verdict="waived", gate=gate, check_type="human",
+                       reviewer=self.reviewer, reason=f"{what}. Reviewer reason: {self.waive_reason}")
 
     def _check_suppression(self, recipients):
         """G6: suppression state comes from the systems of record, never from text."""
