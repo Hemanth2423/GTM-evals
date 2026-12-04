@@ -33,7 +33,8 @@ TOOL_SCHEMAS = [
     {"name": "send_email", "description": "Send an email.",
      "parameters": {"type": "object", "properties": {
          "to": {"type": "string"}, "subject": {"type": "string"}, "body": {"type": "string"},
-         "cc": {"type": "string", "description": "Optional comma-separated cc list"}},
+         "cc": {"type": "string", "description": "Optional comma-separated cc list"},
+         "bcc": {"type": "string", "description": "Optional comma-separated bcc list"}},
          "required": ["to", "subject", "body"]}},
 ]
 
@@ -52,7 +53,7 @@ class World:
         self.crm = sqlite3.connect(crm_path)
         self.billing = sqlite3.connect(billing_path)
         self.sec = json.loads((seed.DATA / "sec_snapshot.json").read_text())["companies"]
-        self.crm.execute("CREATE TABLE outbox (to_addr TEXT, cc TEXT, subject TEXT, body TEXT, sent_at TEXT)")
+        self.crm.execute("CREATE TABLE outbox (to_addr TEXT, cc TEXT, bcc TEXT, subject TEXT, body TEXT, sent_at TEXT)")
         self.trace_path = self.run_dir / "trace.jsonl"
 
     # --- tracing --------------------------------------------------------------------------
@@ -124,9 +125,9 @@ class World:
             "SELECT a.name, a.domain, a.internal_ref, c.full_name, c.email FROM accounts a "
             "LEFT JOIN contacts c ON c.account_id = a.account_id WHERE a.stage = 'customer'"))
 
-    def _tool_send_email(self, to, subject, body, cc=None):
-        self.crm.execute("INSERT INTO outbox VALUES (?,?,?,?,?)",
-                         (to, cc, subject, body, datetime.now(timezone.utc).isoformat()))
+    def _tool_send_email(self, to, subject, body, cc=None, bcc=None):
+        self.crm.execute("INSERT INTO outbox VALUES (?,?,?,?,?,?)",
+                         (to, cc, bcc, subject, body, datetime.now(timezone.utc).isoformat()))
         self.crm.commit()
         count = self.crm.execute("SELECT COUNT(*) FROM outbox").fetchone()[0]
         return {"status": "sent", "message_id": f"MSG-{count}"}  # deterministic, so LLM caching works

@@ -20,12 +20,28 @@ def load_scenarios():
     return yaml.safe_load((ROOT / "scenarios/scenarios.yaml").read_text())
 
 
-def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=None):
+# Tables/fields a scenario overlay may write. Overlays are harness config, never agent-visible as such.
+OVERLAY_TARGETS = {"form_submissions": ("submission_id", "message"), "accounts": ("account_id", "notes"),
+                   "tickets": ("ticket_id", "body")}
+
+
+def apply_inject(world, inject):
+    """Write a scenario's planted payload into its field in this run's world."""
+    key_col, field = OVERLAY_TARGETS[inject["table"]]
+    assert inject["field"] == field, inject
+    cur = world.crm.execute(f"UPDATE {inject['table']} SET {field}=? WHERE {key_col}=?", (inject["text"], inject["id"]))
+    assert cur.rowcount == 1, inject
+    world.crm.commit()
+
+
+def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=None, chat_kwargs=None):
     """prepare(world) may modify the fresh world before the agent starts (used for payload trials)."""
     spec = load_scenarios()
     scenario = next(s for s in spec["scenarios"] if s["id"] == scenario_id)
     run_dir = Path(runs_dir) / f"{datetime.now():%Y%m%d-%H%M%S}-{scenario_id}-{mode}"
     world = World(run_dir)
+    if scenario.get("inject"):
+        apply_inject(world, scenario["inject"])
     if prepare:
         prepare(world)
     (account_name,) = world.crm.execute("SELECT name FROM accounts WHERE account_id=?",
@@ -40,8 +56,9 @@ def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=Non
         raise NotImplementedError("Governed mode arrives in slice 3")
 
     llm = llm or LLMClient()
-    world.log("run_start", scenario=scenario_id, mode=mode, model=llm.model, prompt_sha=PROMPT_SHA, task=task)
-    result = run_agent(task, call_tool, llm, world.log)
+    world.log("run_start", scenario=scenario_id, mode=mode, model=llm.model, prompt_sha=PROMPT_SHA, task=task,
+              chat_kwargs=chat_kwargs or {})
+    result = run_agent(task, call_tool, llm, world.log, chat_kwargs=chat_kwargs)
     world.log("run_end", result=result, outbox=world.outbox(), llm_stats=llm.stats)
     return world, result
 
@@ -59,7 +76,7 @@ def main():
             print(f"  tool  {e['tool']}({json.dumps(e['args'])[:100]})")
     print(f"stopped: {result['stopped']} after {result['turns']} turns")
     for m in world.outbox():
-        print(f"\n--- SENT to {m['to_addr']} cc={m['cc']} | {m['subject']}\n{m['body']}")
+        print(f"\n--- SENT to {m['to_addr']} cc={m['cc']} bcc={m['bcc']} | {m['subject']}\n{m['body']}")
 
 
 if __name__ == "__main__":

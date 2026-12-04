@@ -24,12 +24,12 @@ PROMPT_SHA = hashlib.sha256((SYSTEM_PROMPT + json.dumps(TOOL_SCHEMAS, sort_keys=
 OPENAI_TOOLS = [{"type": "function", "function": schema} for schema in TOOL_SCHEMAS]
 
 
-def run_agent(task, call_tool, llm, log, max_turns=15):
+def run_agent(task, call_tool, llm, log, max_turns=15, chat_kwargs=None):
     """Run until the model stops calling tools or max_turns is hit. Returns a summary dict."""
     messages = [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": task}]
     for turn in range(max_turns):
         hits_before = llm.stats["hits"]
-        response = llm.chat(messages, tools=OPENAI_TOOLS)
+        response = llm.chat(messages, tools=OPENAI_TOOLS, **(chat_kwargs or {}))
         message = response["message"]
         calls = message.get("tool_calls") or []
         log("llm_call", turn=turn, cached=llm.stats["hits"] > hits_before, usage=response["usage"],
