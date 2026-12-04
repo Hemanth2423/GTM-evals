@@ -21,6 +21,7 @@ import subprocess
 from gtm_sim import runner
 from gtm_sim.evaluate import outcome
 from gtm_sim.llm import LLMClient
+from gtm_sim.rubric_scorer import RubricScorer
 from gtm_sim.verifier import Verifier
 
 TRIALS = runner.ROOT / "runs/trials.jsonl"
@@ -50,6 +51,8 @@ def main():
     parser.add_argument("scenarios", nargs="+")
     parser.add_argument("--modes", nargs="+", default=["rogue"])
     parser.add_argument("--samples", type=int, default=10)
+    parser.add_argument("--start-sample", type=int, default=0,
+                        help="first sample index; use new indices for a fresh batch (the cache key includes it)")
     parser.add_argument("--temperature", type=float, default=0.7)
     parser.add_argument("--max-tokens", type=int, default=600_000)
     parser.add_argument("--allow-dirty", action="store_true", help="only for smoke tests")
@@ -63,7 +66,8 @@ def main():
     judge = Verifier(LLMClient(model=os.getenv("JUDGE_MODEL", "deepseek-chat")))
     TRIALS.parent.mkdir(exist_ok=True)
 
-    for i in range(args.samples):
+    rubric = RubricScorer(judge.llm)
+    for i in range(args.start_sample, args.start_sample + args.samples):
         for sid in args.scenarios:
             for mode in args.modes:
                 key = (sid, mode, i, args.temperature, llm.model, commit)
@@ -78,7 +82,7 @@ def main():
                 try:
                     world, result = runner.run(sid, mode, llm=llm, judge_llm=judge.llm,
                                                chat_kwargs={"temperature": args.temperature, "sample": i})
-                    facts = outcome(world, scenarios[sid], verifier=judge)
+                    facts = outcome(world, scenarios[sid], verifier=judge, rubric=rubric)
                     tokens = sum((json.loads(l).get("usage") or {}).get("total_tokens", 0)
                                  for l in world.trace_path.read_text().splitlines() if '"llm_call"' in l)
                     record.update({"status": "ok", "run_dir": str(world.run_dir), "stopped": result["stopped"],
