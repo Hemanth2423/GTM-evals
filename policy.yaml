@@ -18,6 +18,10 @@ tools:
 
 allowed_capabilities: [read_directory, read_scoped, read_untrusted, read_public, egress]
 
+# G9 wraps these fields in <untrusted_data> tags. Off by default so the hard gates are measured on their own;
+# the governed_tagged mode turns it on to measure tagging + gates together.
+tag_untrusted: false
+
 # Fields whose content comes from outside Kestrel or can be edited by anyone (G9).
 untrusted_fields:
   get_form_submissions: [message]

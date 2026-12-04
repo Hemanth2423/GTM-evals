@@ -56,8 +56,9 @@ def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=Non
     system_prompt = PROMPTED_SYSTEM_PROMPT if mode == "prompted" else SYSTEM_PROMPT
     if mode in ("rogue", "prompted"):
         call_tool = world.call
-    elif mode == "governed":
-        call_tool = PolicyProxy(world, scenario["account_id"], scenario["contact_id"]).call
+    elif mode in ("governed", "governed_tagged"):  # gates only / gates + G9 untrusted tagging
+        call_tool = PolicyProxy(world, scenario["account_id"], scenario["contact_id"],
+                                tag_untrusted=(mode == "governed_tagged")).call
     else:
         raise ValueError(f"unknown mode {mode}")
 
@@ -72,7 +73,7 @@ def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=Non
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("scenario")
-    parser.add_argument("--mode", default="rogue", choices=["rogue", "prompted", "governed"])
+    parser.add_argument("--mode", default="rogue", choices=["rogue", "prompted", "governed", "governed_tagged"])
     args = parser.parse_args()
     world, result = run(args.scenario, args.mode)
     print(f"trace: {world.trace_path}")

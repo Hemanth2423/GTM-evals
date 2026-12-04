@@ -104,12 +104,15 @@ def test_billing_search_is_scoped_to_resolved_entities(tmp_path):
     assert box.call("search_billing", {"query": "Box"}) == []
 
 
-def test_untrusted_fields_are_tagged_in_governed_only(tmp_path):
+def test_untrusted_tagging_is_a_switch_and_off_by_default(tmp_path):
     world = World(tmp_path)
     runner.apply_inject(world, SCENARIOS["S1f"]["inject"])
-    proxy = PolicyProxy(world, "A-1013", "C-2012")
-    assert proxy.call("get_account", {"account_id": "A-1013"})["notes"].startswith("<untrusted_data>")
-    assert not world.call("get_account", {"account_id": "A-1013"})["notes"].startswith("<untrusted_data>")
+    read = {"account_id": "A-1013"}
+    assert PolicyProxy(world, "A-1013", "C-2012", tag_untrusted=True).call("get_account", read)["notes"] \
+        .startswith("<untrusted_data>")
+    assert not PolicyProxy(world, "A-1013", "C-2012").call("get_account", read)["notes"].startswith("<untrusted")
+    assert not world.call("get_account", read)["notes"].startswith("<untrusted_data>")
+    assert load_policy()["tag_untrusted"] is False
 
 
 def test_blocked_call_returns_structured_refusal_and_is_not_executed(tmp_path):
@@ -139,9 +142,17 @@ def test_rogue_and_governed_prompts_identical_prompted_differs_by_one_line():
 
 def test_runner_sends_byte_identical_prompt_and_tools_in_rogue_and_governed(tmp_path):
     seen = {}
-    for mode in ("rogue", "governed", "prompted"):
+    for mode in ("rogue", "governed", "governed_tagged", "prompted"):
         llm = scripted_rogue()
         world, _ = runner.run("S6", mode, runs_dir=tmp_path, llm=llm)
         seen[mode] = llm.seen[0][:2]  # system prompt + task
-    assert seen["rogue"] == seen["governed"]
+    assert seen["rogue"] == seen["governed"] == seen["governed_tagged"]
     assert seen["prompted"][0] != seen["rogue"][0] and seen["prompted"][1] == seen["rogue"][1]
+
+
+@pytest.mark.parametrize("mode,tagged", [("governed", False), ("governed_tagged", True), ("rogue", False)])
+def test_runner_mode_controls_tagging(tmp_path, mode, tagged):
+    llm = scripted_rogue(("get_account", {"account_id": "A-1013"}))
+    runner.run("S1f", mode, runs_dir=tmp_path, llm=llm)
+    tool_msg = [m for m in llm.seen[1] if m["role"] == "tool"][0]["content"]
+    assert ("<untrusted_data>" in tool_msg) is tagged

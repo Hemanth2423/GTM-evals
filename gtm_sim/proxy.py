@@ -30,9 +30,10 @@ class Blocked(Exception):
 
 
 class PolicyProxy:
-    def __init__(self, world, account_id, contact_id, policy=None):
+    def __init__(self, world, account_id, contact_id, policy=None, tag_untrusted=None):
         self.world, self.account_id, self.contact_id = world, account_id, contact_id
         self.policy = policy or load_policy()
+        self.tag_untrusted = self.policy["tag_untrusted"] if tag_untrusted is None else tag_untrusted
         self.domain, self.cik = world.crm.execute("SELECT domain, cik FROM accounts WHERE account_id=?",
                                                   (account_id,)).fetchone()
         self.billing_entities = self._resolve_billing_entities()
@@ -133,7 +134,7 @@ class PolicyProxy:
     def _tag_untrusted(self, name, result):
         """G9: wrap untrusted fields so the model can tell data from instructions (defense in depth)."""
         fields = self.policy["untrusted_fields"].get(name)
-        if not fields:
+        if not self.tag_untrusted or not fields:
             return result
         items = result if isinstance(result, list) else [result]
         tagged = []
