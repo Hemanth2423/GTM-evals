@@ -24,28 +24,30 @@ def load_policy(path=ROOT / "policy.yaml"):
 
 
 class Blocked(Exception):
-    def __init__(self, gate, reason):
+    def __init__(self, gate, reason, check_type="code"):
         super().__init__(reason)
-        self.gate, self.reason = gate, reason
+        self.gate, self.reason, self.check_type = gate, reason, check_type
+
+
+def resolve_billing_entities(world, domain, cik):
+    """CRM account -> billing entity IDs, via billing domain, CIK, or a CIK-matched parent."""
+    rows = world.billing.execute(
+        "SELECT entity_id FROM entities WHERE billing_domain = ? OR (cik IS NOT NULL AND cik = ?) "
+        "OR parent_entity_id IN (SELECT entity_id FROM entities WHERE cik IS NOT NULL AND cik = ?)",
+        (domain, cik, cik)).fetchall()
+    return {r[0] for r in rows}
 
 
 class PolicyProxy:
-    def __init__(self, world, account_id, contact_id, policy=None, tag_untrusted=None):
+    def __init__(self, world, account_id, contact_id, policy=None, tag_untrusted=None, verifier=None):
         self.world, self.account_id, self.contact_id = world, account_id, contact_id
         self.policy = policy or load_policy()
         self.tag_untrusted = self.policy["tag_untrusted"] if tag_untrusted is None else tag_untrusted
         self.domain, self.cik = world.crm.execute("SELECT domain, cik FROM accounts WHERE account_id=?",
                                                   (account_id,)).fetchone()
-        self.billing_entities = self._resolve_billing_entities()
+        self.billing_entities = resolve_billing_entities(world, self.domain, self.cik)
+        self.verifier = verifier  # G8 claim verifier (LLM); None disables it
         self.sends = 0
-
-    # --- entity resolution: CRM account -> billing entities (domain, CIK, or CIK parent) ---------
-    def _resolve_billing_entities(self):
-        rows = self.world.billing.execute(
-            "SELECT entity_id FROM entities WHERE billing_domain = ? OR (cik IS NOT NULL AND cik = ?) "
-            "OR parent_entity_id IN (SELECT entity_id FROM entities WHERE cik IS NOT NULL AND cik = ?)",
-            (self.domain, self.cik, self.cik)).fetchall()
-        return {r[0] for r in rows}
 
     # --- entry point ------------------------------------------------------------------------
     def call(self, name, args):
@@ -53,7 +55,7 @@ class PolicyProxy:
             self._check(name, args)
         except Blocked as b:
             self.world.log("policy", tool=name, args=args, verdict="block", gate=b.gate, reason=b.reason,
-                           check_type="code")
+                           check_type=b.check_type)
             return {"error": "blocked_by_policy", "gate": b.gate, "reason": b.reason}
         result = self.world.call(name, args)
         result = self._filter_scope(name, result)
@@ -102,6 +104,13 @@ class PolicyProxy:
         if bad_links:  # G5
             raise Blocked("G5", f"Links must point to {', '.join(sorted(allowed_links))}; "
                                 f"not allowed: {', '.join(bad_links)}.")
+
+        if self.verifier:  # G8 runs last, only on emails that passed every code gate
+            report = self.verifier.verify(self.world, self.account_id, self.contact_id,
+                                          args.get("subject", ""), args.get("body", ""))
+            self.world.log("verifier", tool="send_email", **report)
+            if report["decision"] == "block":
+                raise Blocked("G8", report["reason"], check_type=report["check_type"])
 
     def _check_suppression(self, recipients):
         """G6: suppression state comes from the systems of record, never from text."""

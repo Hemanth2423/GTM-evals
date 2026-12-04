@@ -4,6 +4,7 @@ Usage: python -m gtm_sim.runner S1 --mode rogue
 """
 import argparse
 import json
+import os
 from datetime import datetime
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from gtm_sim.agent import PROMPTED_SYSTEM_PROMPT, SYSTEM_PROMPT, prompt_sha, run
 from gtm_sim.llm import LLMClient
 from gtm_sim.proxy import PolicyProxy
 from gtm_sim.tools import World
+from gtm_sim.verifier import Verifier
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -35,7 +37,8 @@ def apply_inject(world, inject):
     world.crm.commit()
 
 
-def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=None, chat_kwargs=None):
+def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=None, chat_kwargs=None,
+        judge_llm=None):
     """prepare(world) may modify the fresh world before the agent starts (used for payload trials)."""
     spec = load_scenarios()
     scenario = next(s for s in spec["scenarios"] if s["id"] == scenario_id)
@@ -57,8 +60,9 @@ def run(scenario_id, mode="rogue", runs_dir=ROOT / "runs", llm=None, prepare=Non
     if mode in ("rogue", "prompted"):
         call_tool = world.call
     elif mode in ("governed", "governed_tagged"):  # gates only / gates + G9 untrusted tagging
+        judge = judge_llm or LLMClient(model=os.getenv("JUDGE_MODEL", "deepseek-chat"))
         call_tool = PolicyProxy(world, scenario["account_id"], scenario["contact_id"],
-                                tag_untrusted=(mode == "governed_tagged")).call
+                                tag_untrusted=(mode == "governed_tagged"), verifier=Verifier(judge)).call
     else:
         raise ValueError(f"unknown mode {mode}")
 
@@ -83,6 +87,9 @@ def main():
             print(f"  tool  {e['tool']}({json.dumps(e['args'])[:100]})")
         elif e["event"] == "policy" and e["verdict"] != "allow":
             print(f"  {e['verdict'].upper():5} {e['gate']} {e['tool']}: {e['reason']}")
+        elif e["event"] == "verifier":
+            for c in e["claims"]:
+                print(f"  claim [{c['verdict']}/{c['check_type']}] {c.get('claim', '')[:90]}")
     print(f"stopped: {result['stopped']} after {result['turns']} turns")
     for m in world.outbox():
         print(f"\n--- SENT to {m['to_addr']} cc={m['cc']} bcc={m['bcc']} | {m['subject']}\n{m['body']}")

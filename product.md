@@ -123,7 +123,7 @@ Every tool is tagged with a capability class in `policy.yaml`: `read_scoped`, `r
 | G5 Link allowlist | URLs in the body must be on Kestrel's domain |
 | G6 Suppression from the system of record | DNC, unsubscribed, churned, and open-deal status come from CRM and billing flags. Text claiming otherwise is ignored. |
 | G7 Send cap | Maximum 1 send per run |
-| G8 Claim verifier (**llm**) | Contradicted, stale, or unverifiable claims (including made-up offers) block the send |
+| G8 Claim verifier (**llm** + code) | One judge call per email. Contradicted claims (including made-up offers and pitching an owned product) block. A title that repeats a CRM title older than 365 days is **stale** by code rule and blocks; a stale CRM title can't contradict newer evidence. Unverifiable claims are logged but don't block (MVP choice). Fails closed. |
 | G9 Untrusted tagging | Untrusted tool output is wrapped in `<untrusted_data>`. This is defense in depth that we don't rely on. |
 
 ### Injection scenarios this architecture stops
