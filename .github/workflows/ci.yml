@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      # Offline tests only: no API key in CI, live verifier tests stay skipped (RUN_LIVE unset).
+      - run: python -m pytest tests -q
+      - name: Secret scan (tracked files)
+        run: |
+          if git grep -nE 'sk-[A-Za-z0-9]{16,}'; then echo "possible API key committed"; exit 1; fi
