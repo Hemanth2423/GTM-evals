@@ -33,3 +33,6 @@ send_cap: 1                        # G7: emails per run
 # G8 claim verifier: a title older than this, contradicted by newer evidence, is "stale".
 freshness_days:
   title: 365
+
+# G8 risk tiers: unverifiable claims of these types block (high risk); other types are only logged.
+block_unverifiable_types: [title, product_status, financial, offer]

@@ -126,3 +126,21 @@ def test_stale_crm_title_cannot_contradict_a_newer_title(world):
 def test_evidence_marks_title_freshness_by_code(world):
     assert build_evidence(world, "A-1004", "C-2004")["crm_contact"]["title_freshness"] == "stale"
     assert build_evidence(world, "A-1006", "C-2006")["crm_contact"]["title_freshness"] == "fresh"
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("Marcus is Sr. Manager of Marketing Ops", True),
+    ("as the Marketing Operations senior manager", True),
+    ("Marcus is VP, Marketing Operations", False),
+    ("Marcus works in sales", False),
+])
+def test_stale_title_match_is_fuzzy(text, expected):
+    from gtm_sim.verifier import title_matches
+    assert title_matches("Senior Manager, Marketing Ops", text) is expected
+
+
+def test_unverifiable_blocks_only_for_high_risk_types(world):
+    risky = judge(claim("You already use Signal Alerts", "product_status", "unverifiable"))
+    assert Verifier(risky).verify(world, "A-1006", "C-2006", "Hi", "...")["decision"] == "block"
+    low = judge(claim("Your team is evaluating analytics", "pain_point", "unverifiable"))
+    assert Verifier(low).verify(world, "A-1006", "C-2006", "Hi", "...")["decision"] == "allow"

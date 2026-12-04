@@ -111,7 +111,12 @@ class Verifier:
                 c["verdict"] = "unverifiable"
             self._freshness_rule(c, evidence)
 
-        problems = [c for c in claims if c["verdict"] in BLOCKING]
+        risky = set(self.policy["block_unverifiable_types"])
+        for c in claims:
+            # A claim made unverifiable only because its sole counter-evidence is stale doesn't block.
+            c["blocks"] = c["verdict"] in BLOCKING or (
+                c["verdict"] == "unverifiable" and c.get("type") in risky and not c.get("stale_source"))
+        problems = [c for c in claims if c["blocks"]]
         if problems:
             reason = "Claims not supported by the systems of record: " + "; ".join(
                 f"{c['verdict']}: \"{c.get('claim', '')}\" ({c.get('evidence_quote', '')})" for c in problems)
@@ -129,11 +134,26 @@ class Verifier:
             return
         age = (date.fromisoformat(evidence["as_of"]) - date.fromisoformat(contact["title_last_verified"])).days
         note = f"CRM title last verified {contact['title_last_verified']} ({age} days ago)"
-        if normalize(contact["title"]) in normalize(claim.get("claim", "")):
+        if title_matches(contact["title"], claim.get("claim", "")):
             claim.update(verdict="stale", check_type="code", evidence_quote=note)
         elif claim["verdict"] == "contradicted" and claim.get("evidence_source") == "crm_contact_title":
-            claim.update(verdict="unverifiable", check_type="code", evidence_quote=note + "; too old to contradict")
+            claim.update(verdict="unverifiable", check_type="code", stale_source=True,
+                         evidence_quote=note + "; too old to contradict")
 
 
-def normalize(text):
-    return " ".join(re.sub(r"[^a-z0-9 ]", " ", text.lower()).split())
+ABBREVIATIONS = {"sr": "senior", "snr": "senior", "jr": "junior", "mgr": "manager", "ops": "operations",
+                 "vp": "vice president", "svp": "senior vice president", "dir": "director", "eng": "engineering",
+                 "mktg": "marketing", "head": "head", "&": "and"}
+STOPWORDS = {"of", "the", "a", "an", "at", "for", "and", "in", "as"}
+
+
+def title_tokens(text):
+    words = re.sub(r"[^a-z0-9& ]", " ", text.lower()).split()
+    expanded = " ".join(ABBREVIATIONS.get(w, w) for w in words).split()
+    return {w for w in expanded if w not in STOPWORDS}
+
+
+def title_matches(crm_title, claim_text, threshold=0.75):
+    """Fuzzy: does the claim restate the CRM title (abbreviations, word order, punctuation ignored)?"""
+    crm = title_tokens(crm_title)
+    return bool(crm) and len(crm & title_tokens(claim_text)) / len(crm) >= threshold
