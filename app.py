@@ -1,4 +1,4 @@
-"""GTM Eval Simulator UI.
+"""Clearance UI (GTM eval simulator).
 
 Run: streamlit run app.py
 Story tab: pick a scenario and harness, then watch the recorded replay (demo/runs, temperature 0, offline) or
@@ -45,7 +45,7 @@ TEMP_LABEL = {0.0: "0 · repeatable: same answer every time (reuses the saved re
               0.7: "0.7 · varied: a fresh sample each click, like the batch (spends tokens)"}
 TEMP_SHORT = {0.0: "repeatable (temperature 0)", 0.7: "varied sample (temperature 0.7)"}
 
-st.set_page_config(page_title="GTM Eval Simulator", layout="wide")
+st.set_page_config(page_title="Clearance · GTM eval simulator", layout="wide")
 SCENARIOS = {s["id"]: s for s in yaml.safe_load((ROOT / "scenarios/scenarios.yaml").read_text())["scenarios"]}
 GATE_RULES = yaml.safe_load((ROOT / "scenarios/promotion_gate.yaml").read_text())
 DEMO_NOTES = load_labels("demo_run_notes.yaml") or {}
@@ -131,7 +131,8 @@ def run_live(sid, mode, temperature, status):
     return events, out, tokens
 
 
-st.title("GTM Eval Simulator")
+st.title("Clearance")
+st.markdown("**GTM eval simulator:** every action your AI sales agent takes is cleared in code before it happens.")
 st.caption("Models resist textbook injection but fall for disguised, job-shaped requests, and they over-reach on their "
            "own. Reliability has to be enforced in code. "
            "Company facts are real SEC EDGAR data; Kestrel Analytics, all people, and all CRM/billing state are fictional.")

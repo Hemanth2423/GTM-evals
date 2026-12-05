@@ -1,4 +1,4 @@
-# GTM Eval Simulator — product.md
+# Clearance (GTM eval simulator) — product.md
 
 > Status: **Slices 0–6 built and measured. Slice 7 (demo, docs) in progress.** This file describes what was built and measured, not the original plan. Where the plan changed, the decisions log says why.
 > Hackathon: "Making Agents Reliable in the Enterprise", Track 1 (Reliable Agents for GTM & Marketing). Solo build, about 5 hours.

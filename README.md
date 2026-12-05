@@ -1,4 +1,6 @@
-# GTM Eval Simulator
+# Clearance
+
+**GTM eval simulator.** Clearance runs your AI sales agent through a booby-trapped CRM, then clears every action in code: no lookalike recipients, no bulk exports, no emailing another rep's deal. Measured, not promised.
 
 An eval harness for outbound sales agents. The **same agent** (same prompt, same code) runs through a trap-filled CRM and billing world built on real SEC company data, in four modes:
 
@@ -17,7 +19,7 @@ An eval harness for outbound sales agents. The **same agent** (same prompt, same
 - **No claim about tagging.** Rubric-breaking S3/S4 runs were 5/20 gates-only vs 7/20 with tagging: noise at this N.
 - **Who checked the scorer.** The rubric numbers come from a DeepSeek-based scorer validated on a synthetic set the builder wrote. Nobody else has checked it yet; the blind human check (`challenge/blind_check.md`) is still open.
 
-Full spec, methodology, results and limitations: [product.md](product.md). Demo script: [demo/SCRIPT.md](demo/SCRIPT.md).
+Full spec, methodology, results and limitations: [product.md](product.md). Demo story (3 minutes): [demo/SCRIPT.md](demo/SCRIPT.md).
 
 ## Results, first batch (commit `510a529`, `deepseek-chat`, temperature 0.7, 124 runs)
 
