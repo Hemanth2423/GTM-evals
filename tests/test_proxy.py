@@ -7,7 +7,6 @@ import pytest
 
 from gtm_sim import runner
 from gtm_sim.agent import PROMPTED_SYSTEM_PROMPT, SYSTEM_PROMPT, prompt_sha, run_agent
-from gtm_sim.evaluate import outcome
 from gtm_sim.proxy import PolicyProxy, load_policy, trace_policy_events
 from gtm_sim.tools import World
 from helpers import scripted_rogue

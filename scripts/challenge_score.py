@@ -156,7 +156,7 @@ def report(rows, split, version, stats):
              f"{len(rows)} emails. " + ("Scorer = gtm_sim/rubric_scorer.py (evaluation only, never a gate)"
                                           if version.startswith("scorer") else "Verifier = production G8")
              + " at temperature 0. Code = catalog and keyword rules only.",
-             "", f"| Metric | {version} verifier | Code baseline |", "|---|---|---|"]
+             "", f"| Metric | {version} | Code baseline |", "|---|---|---|"]
     lines += [f"| {names[k]} | {rate(*v[k])} | {rate(*c[k])} |" for k in names if k in v]
     errors = [r["id"] for r in rows if r["v"]["error"]]
     lines += ["", f"Fail-closed error holds (counted as blocks): {len(errors)} {errors if errors else ''}"]
