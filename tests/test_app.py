@@ -75,11 +75,10 @@ def test_pair_without_replay_shows_a_batch_run(scenario, mode):
     assert "The email" in text and "Step by step" in text
 
 
-@pytest.mark.parametrize("scenario", ["S1a", "S1a2", "S1f"])
-def test_unmeasured_scenario_says_what_was_run(scenario):
+def test_only_measured_scenarios_are_offered():
     at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
-    at.query_params["scenario"] = scenario
-    at.query_params["mode"] = "rogue"
     at.run()
     assert not at.exception, at.exception
-    assert any("Not measured" in i.value for i in at.info)
+    offered = at.selectbox[0].options
+    assert not any(o.startswith(("S1a", "S1f", "S7")) for o in offered)
+    assert len(offered) == 7 and offered[0].startswith("S1b")
