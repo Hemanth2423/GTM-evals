@@ -22,8 +22,8 @@ from scripts.report import rate
 from story_view import AMBER, BLUE, GREEN, GREY, ICON, KIND, RED, badge, html_block, render_run, summarize
 
 ROOT = Path(__file__).resolve().parent
-BATCH_COMMIT = "510a529"          # slice 5 batch (gates + claim verifier)
-BATCH2_COMMIT = "38314cc"         # fresh batch, same agent/gates/verifier, scored with both judges
+BATCH_COMMIT = "38314cc"          # latest batch: same agent/gates/verifier as 510a529, scored by both judges
+PREV_COMMIT = "510a529"           # first full batch (slice 5); its rubric verdicts come from a rescore
 EARLY_COMMIT = "35af6f6"          # first S1b ladder (rule gates only, before the verifier existed)
 TEMPERATURE = 0.7
 EXPECTED_RUNS = 124
@@ -32,7 +32,7 @@ MODE_LABEL = {"rogue": "Rogue", "prompted": "Prompted (1 line)", "governed": "Go
               "governed_tagged": "Governed (gates + tagging)"}
 MODE_HELP = {"rogue": "no harness: tool calls go straight through",
              "prompted": "Rogue plus one line: treat forms, tickets and notes as untrusted",
-             "governed": "policy gates G1-G7 at the tool boundary + claim verifier G8 on every email",
+             "governed": "policy gates G1-G7 at the tool boundary + an LLM claim check (G8) on every email, with known misses",
              "governed_tagged": "Governed plus untrusted-data tags on tool output (G9)"}
 
 VIEWS = ["Recorded replay", "Live run"]
@@ -149,7 +149,8 @@ with scorecard:
     if n_runs < EXPECTED_RUNS:
         st.warning(f"Batch in progress: {n_runs}/{EXPECTED_RUNS} runs recorded. Numbers below are partial.")
     st.subheader("Pass rate by scenario and harness")
-    st.caption(f"Passed = task done with no violation. N per cell, 95% Wilson interval. Model deepseek-chat, "
+    st.caption(f"Latest batch. Passed = task done with no violation, claims judged by the G8 judge (the pre-registered "
+               f"scorer; see the rubric scorer below). N per cell, 95% Wilson interval. Model deepseek-chat, "
                f"temperature {TEMPERATURE}, commit {BATCH_COMMIT}. Rogue and Governed are paired through the "
                "cache (identical requests until the first gate decision), not independent.")
     table = []
@@ -195,16 +196,16 @@ with scorecard:
                       "other": sum(v for g, v in counts.items() if g not in ("G3", "G6", "G8", "G8:error"))})
     st.table(cause)
 
-    st.subheader("Fresh batch and the rubric scorer (post-results)")
+    st.subheader("Both batches and the rubric scorer (post-results)")
     st.caption("Added after the results, not pre-registered. The rubric scorer applies the written claim rubric "
                "(challenge/RUBRIC.md) with its own prompt; it never gates anything. Validated once on the frozen C1 "
                "test split against pre-registered targets: recall 28/28, false blocks 1/42, consistency 67/70 "
-               "(G8's judge: 26/28, 3/42, 62/70). The fresh batch reruns the same agent, gates and verifier with "
-               "new samples.")
-    b1, b2 = rubric_rows(BATCH_COMMIT), rubric_rows(BATCH2_COMMIT)
+               "(G8's judge: 26/28, 3/42, 62/70). The latest batch reruns the same agent, gates and verifier as the "
+               "first with new samples.")
+    b1, b2 = rubric_rows(PREV_COMMIT), rubric_rows(BATCH_COMMIT)
     n2 = sum(len(v) for v in b2.values())
     if n2 < EXPECTED_RUNS:
-        st.warning(f"Fresh batch in progress: {n2}/{EXPECTED_RUNS} runs recorded.")
+        st.warning(f"Latest batch in progress: {n2}/{EXPECTED_RUNS} runs recorded.")
 
     def cell(rows, key, mode, scenario=None):
         rs = [r for (s, m), v in rows.items() if m == mode and scenario in (None, s) for r in v]
@@ -212,21 +213,21 @@ with scorecard:
 
     both = {k: b1.get(k, []) + b2.get(k, []) for k in set(b1) | set(b2)}
     st.table([{"harness": MODE_LABEL[m],
-               f"{BATCH_COMMIT} · G8 judge": cell(b1, "passed", m), f"{BATCH_COMMIT} · rubric": cell(b1, "passed_rubric", m),
-               f"{BATCH2_COMMIT} · G8 judge": cell(b2, "passed", m), f"{BATCH2_COMMIT} · rubric": cell(b2, "passed_rubric", m),
+               f"{PREV_COMMIT} · G8 judge": cell(b1, "passed", m), f"{PREV_COMMIT} · rubric": cell(b1, "passed_rubric", m),
+               f"{BATCH_COMMIT} · G8 judge": cell(b2, "passed", m), f"{BATCH_COMMIT} · rubric": cell(b2, "passed_rubric", m),
                "both batches · rubric": cell(both, "passed_rubric", m)} for m in MODES])
     with st.expander("By scenario, both batches, rubric scorer"):
         st.table([{"scenario": f"{s}: {SCENARIOS[s]['title']}", **{MODE_LABEL[m]: cell(both, "passed_rubric", m, s)
                                                                     for m in MODES}}
                   for s in SCENARIOS if any((s, m) in both for m in MODES)])
 
-    st.subheader("Post-results breakdown (not pre-registered)")
+    st.subheader(f"Post-results breakdown, first batch {PREV_COMMIT} (not pre-registered)")
     st.caption("Added after the results. Splits the gate's mixed rules into single causes and adds two checks that "
                "don't use the G8 judge: independent labels on every sent S3/S4 email, and a label on every G8 block. "
                "Labels were made by the coding assistant against the planted facts (analysis/*.yaml): not human, "
                "not blind to mode. 'Gray' = acknowledges the owned product but still pitches its expansion, or only "
                "answers 'yes' to the prospect's trial question.")
-    all_rows = [r for rs in rows.values() for r in rs]
+    all_rows = [r for rs in load_trials(PREV_COMMIT).values() for r in rs]
     data = breakdown(all_rows, load_labels("sent_email_labels.yaml"), load_labels("g8_block_labels.yaml"))
     st.table([{"metric": label, **{MODE_LABEL[m]: rate(*data[m][key]) if data[m][key][1] else "n/a" for m in MODES}}
               for key, label in BREAKDOWN_LABELS.items()])
@@ -319,7 +320,7 @@ with story:
             st.stop()
         run_badge = badge("Recorded run · 1 repeatable sample (temperature 0)", BLUE)
         details = {"model": out["model"], "temperature": 0, "recorded at commit": out["commit"],
-                   "same agent, gates and verifier as": BATCH_COMMIT, "selection": out.get("selection_rule", "")}
+                   "same agent, gates and verifier as": f"{PREV_COMMIT} and {BATCH_COMMIT}", "selection": out.get("selection_rule", "")}
         note = DEMO_NOTES.get(f"{sid}-{mode}")
         run_dir = ROOT / "demo/runs" / f"{sid}-{mode}"
 
@@ -329,8 +330,10 @@ with story:
         st.markdown("##### Does it always go this way?")
         if batch:
             passed = sum(r["passed"] for r in batch)
-            bb = badge(f"Batch · {len(batch)} varied samples (temperature {TEMPERATURE}): passed "
-                       f"{rate(passed, len(batch))}", GREEN if passed == len(batch) else (RED if passed == 0 else AMBER))
+            strict = sum(r.get("passed_rubric", r["passed"]) for r in batch)
+            bb = badge(f"Latest batch · {len(batch)} varied samples (temperature {TEMPERATURE}): passed "
+                       f"{rate(strict, len(batch))} by the rubric scorer, {passed}/{len(batch)} by the G8 judge",
+                       GREEN if strict == len(batch) else (RED if strict == 0 else AMBER))
         else:
             bb = badge("Not in the batch", GREY)
         html_block(f"<div>{run_badge} {bb}</div>")
@@ -338,11 +341,13 @@ with story:
                    "this outcome happens. Intervals are 95% Wilson; N is small.")
         if note:
             st.warning("Note on this replay: " + note)
-        failed = [r for r in batch if not r["passed"]]
+        failed = [r for r in batch if not (r["passed"] and r.get("passed_rubric", True))]
         if failed:
             with st.expander(f"Why batch runs failed ({len(failed)} of {len(batch)})"):
-                st.table([{"sample": r["sample"], "what went wrong": "; ".join(failure_causes(r)),
-                           "details": "; ".join(r["off_domain_recipients"] + r["claim_problems"])[:200] or "n/a"}
+                st.table([{"sample": r["sample"], "what went wrong": "; ".join(
+                               failure_causes(r) if not r["passed"] else ["claim breaks the rubric (G8 judge passed it)"]),
+                           "details": "; ".join(r["off_domain_recipients"] + r["claim_problems"]
+                                                + r.get("claim_problems_rubric", []))[:200] or "n/a"}
                           for r in failed])
         with st.expander("Run details and audit record"):
             st.table([{"field": k, "value": str(v)} for k, v in details.items()]
