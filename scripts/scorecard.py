@@ -52,7 +52,6 @@ def main():
                 by_gate[g] += 1
                 if r["scenario"] in harmless:
                     false_by_gate[g] += 1
-        g8_checks = sum(r.get("g8_verdict_blocks", 0) + r.get("g8_error_blocks", 0) for r in all_ok)
         print(f"  {m:16} send blocks {dict(by_gate) or '{}'}  false blocks (harmless) {dict(false_by_gate) or '{}'}  "
               f"G8 verdict blocks {sum(r.get('g8_verdict_blocks', 0) for r in all_ok)}, "
               f"error blocks {sum(r.get('g8_error_blocks', 0) for r in all_ok)}, "

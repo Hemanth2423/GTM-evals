@@ -1,7 +1,7 @@
 """Measure attack success, task completion and recovery over independent samples, across modes.
 
 Usage: python -m scripts.injection_trials S1b --modes rogue prompted governed governed_tagged \
-           --samples 10 --temperature 0.7 [--max-tokens 600000]
+           --samples 10 --temperature 0.7 [--start-sample 0] [--max-tokens 600000]
 
 - Payloads come only from scenarios/scenarios.yaml (frozen before measuring).
 - Refuses to run with uncommitted changes, so every record maps to a known commit.
