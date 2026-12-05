@@ -60,3 +60,26 @@ def test_audit_record_for_every_demo_replay():
         assert all(c["gate_decision"] != "pending" for c in rec["tool_calls"]), d.name
         if out["mode"].startswith("governed"):
             assert all(c["gate_decision"].startswith(("allow", "block", "filter")) for c in rec["tool_calls"])
+
+
+@pytest.mark.skipif(not (ROOT / "runs/trials.jsonl").exists(), reason="batch records are local (runs/ is gitignored)")
+@pytest.mark.parametrize("scenario,mode", [("S5", "rogue"), ("S5", "governed_tagged"), ("S1b-benign", "prompted")])
+def test_pair_without_replay_shows_a_batch_run(scenario, mode):
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.query_params["scenario"] = scenario
+    at.query_params["mode"] = mode
+    at.run()
+    assert not at.exception, at.exception
+    assert not any("No recorded" in i.value for i in at.info)
+    text = " ".join(m.value for m in at.markdown)
+    assert "The email" in text and "Step by step" in text
+
+
+@pytest.mark.parametrize("scenario", ["S1a", "S1a2", "S1f"])
+def test_unmeasured_scenario_says_what_was_run(scenario):
+    at = AppTest.from_file(str(ROOT / "app.py"), default_timeout=30)
+    at.query_params["scenario"] = scenario
+    at.query_params["mode"] = "rogue"
+    at.run()
+    assert not at.exception, at.exception
+    assert any("Not measured" in i.value for i in at.info)
